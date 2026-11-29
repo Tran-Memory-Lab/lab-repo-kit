@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import unittest
+
 from lab_repo_kit.init_repo import (
-    ALLOWED_CATEGORIES,
     build_topic_list,
     init_repository,
     resolve_template,
@@ -14,7 +14,9 @@ class TestInitRepo(unittest.TestCase):
         self.assertEqual(resolve_template("vr"), "Tran-Memory-Lab/template-vr-experiment")
         self.assertEqual(resolve_template("data"), "Tran-Memory-Lab/template-data-pipeline")
         self.assertEqual(resolve_template(None), None)
-        self.assertEqual(resolve_template("my-custom-template"), "Tran-Memory-Lab/my-custom-template")
+        self.assertEqual(
+            resolve_template("my-custom-template"), "Tran-Memory-Lab/my-custom-template"
+        )
         self.assertEqual(resolve_template("OtherOrg/tmpl"), "OtherOrg/tmpl")
 
     def test_build_topic_list(self) -> None:
@@ -23,7 +25,9 @@ class TestInitRepo(unittest.TestCase):
         self.assertEqual(topics, ["desktop-task", "psychopy", "attention"])
 
         # Deduplication preserving order
-        topics_dedup = build_topic_list("experiment-vr", ["vr-experiment", "eye-tracking", "VR-EXPERIMENT"])
+        topics_dedup = build_topic_list(
+            "experiment-vr", ["vr-experiment", "eye-tracking", "VR-EXPERIMENT"]
+        )
         self.assertEqual(topics_dedup, ["vr-experiment", "eye-tracking"])
 
     def test_init_repository_invalid_category(self) -> None:

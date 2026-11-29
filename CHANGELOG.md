@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.4.0 — 2026-11-28
+
+- New `lab-install-githooks` (`lab_repo_kit.install_githooks:main`): installs tracked executable
+  `.githooks/` (`raw_data_guard.py`, `pre-commit`, `commit-msg`, and optional Git LFS forwarding
+  hooks via `--with-lfs` or automatic `.gitattributes` `filter=lfs` detection) and configures local
+  `core.hooksPath = .githooks` (unless `--no-git-config` is passed). Supports `--test-cmd`,
+  `--ruff-format`, `--ruff-select`, `--exclude-prefix` (for Unity `Assets/` and `Packages/`),
+  `--exclude-glob`, and `--no-commit-msg`.
+- `lab-raw-data-guard` now also blocks `.psydat` (PsychoPy data files) and alphanumeric BIDS-style
+  subject paths such as `sub-YA001_trials.csv` (`sub-[a-z0-9]*[0-9]+`).
+- `lab-check-vendored` now also checks `.githooks/raw_data_guard.py` (when present) against the
+  pinned kit's `src/lab_repo_kit/raw_data_guard.py`.
+- Added `.python-version` (`3.12`), `[dependency-groups] dev`, `uv.lock`, and tracked `.githooks/`
+  on `lab-repo-kit` itself.
+
 ## v0.3.0 — 2026-10-27
 
 - New `lab-init-repo`: creates a Tran-Memory-Lab repository with its taxonomy custom properties

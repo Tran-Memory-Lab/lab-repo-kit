@@ -38,6 +38,7 @@ BLOCKED_EXTENSIONS = {
     ".xdf",
     ".bdf",
     ".fif",
+    ".psydat",
     # archives can hide anything
     ".zip",
     ".7z",
@@ -56,7 +57,7 @@ BLOCKED_PATH_PATTERNS = [
     for p in (
         r"(^|/)raw(_?data)?/",
         r"(^|/)participants?/",
-        r"(^|/)sub-[0-9]+",
+        r"(^|/)sub-[a-z0-9]*[0-9]+",
         r"(^|/)P[0-9]{3,}[_/.-]",
         r"(^|/)uxf_data/",
         r"(^|/)recordings?/",

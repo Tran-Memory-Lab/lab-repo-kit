@@ -29,15 +29,16 @@ def test_gaze_header_flagged(tmp_path, monkeypatch):
 
 def test_media_and_archive_extensions_flagged(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    for name in ("session.mp4", "audio.m4a", "bundle.zip", "rec.edf"):
+    for name in ("session.mp4", "audio.m4a", "bundle.zip", "rec.edf", "run.psydat"):
         rel = _write(tmp_path, name)
         assert any("blocked extension" in r for r in check_file(rel)), name
 
 
 def test_participant_path_flagged(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    rel = _write(tmp_path, "data/raw/notes.txt", "x")
-    assert any("participant-data path" in r for r in check_file(rel))
+    for path in ("data/raw/notes.txt", "sub-01/events.tsv", "sub-YA001_trials.csv"):
+        rel = _write(tmp_path, path, "trial,rt\n1,0.42\n")
+        assert any("participant-data path" in r for r in check_file(rel)), path
 
 
 def test_size_flagged(tmp_path, monkeypatch):

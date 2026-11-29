@@ -37,16 +37,20 @@ GOOD = {
     "block": "v0.2.0",
 }
 
+KIT_GUARD_SOURCE = '"""Guard."""\n\nMAX_BYTES = 5 * 1024 * 1024\n'
 
-def _kit(tmp_path, version="0.2.0", text="policy\n"):
+
+def _kit(tmp_path, version="0.2.0", text="policy\n", guard=KIT_GUARD_SOURCE):
     kit = tmp_path / "kit"
     (kit / "policy").mkdir(parents=True)
+    (kit / "src" / "lab_repo_kit").mkdir(parents=True)
     (kit / "VERSION").write_text(version + "\n")
     (kit / "policy" / "lab-policy.md").write_text(text)
+    (kit / "src" / "lab_repo_kit" / "raw_data_guard.py").write_text(guard)
     return kit
 
 
-def _repo(tmp_path, version="0.2.0", text="policy\n", pins=None, precommit=True):
+def _repo(tmp_path, version="0.2.0", text="policy\n", pins=None, precommit=True, hook_guard=None):
     pins = {**GOOD, **(pins or {})}
     repo = tmp_path / "repo"
     (repo / ".lab-repo-kit").mkdir(parents=True)
@@ -54,6 +58,9 @@ def _repo(tmp_path, version="0.2.0", text="policy\n", pins=None, precommit=True)
     (repo / ".lab-repo-kit" / "lab-policy.md").write_text(text)
     if precommit:
         (repo / ".pre-commit-config.yaml").write_text(PRECOMMIT.format(rev=pins["rev"]))
+    if hook_guard is not None:
+        (repo / ".githooks").mkdir(parents=True)
+        (repo / ".githooks" / "raw_data_guard.py").write_text(hook_guard)
     wf = repo / ".github" / "workflows"
     wf.mkdir(parents=True)
     (wf / "lab-checks.yml").write_text(WORKFLOW.format(**pins))
@@ -101,3 +108,25 @@ def test_each_pin_checked_independently(tmp_path, capsys):
 def test_missing_precommit_config_is_note(tmp_path, capsys):
     assert _run(tmp_path, _repo(tmp_path, precommit=False)) == 0
     assert "note: no .pre-commit-config.yaml" in capsys.readouterr().out
+
+
+def test_githooks_guard_absent_is_note(tmp_path, capsys):
+    assert _run(tmp_path, _repo(tmp_path, hook_guard=None)) == 0
+    out = capsys.readouterr().out
+    assert "note: no .githooks/raw_data_guard.py" in out
+
+
+def test_githooks_guard_matching_with_shebang_passes(tmp_path, capsys):
+    repo = _repo(tmp_path, hook_guard="#!/usr/bin/env python3\n" + KIT_GUARD_SOURCE)
+    assert _run(tmp_path, repo) == 0
+    out = capsys.readouterr().out
+    assert ".githooks/raw_data_guard.py" in out
+    assert "drift:" not in out
+
+
+def test_githooks_guard_drifted_reported(tmp_path, capsys):
+    repo = _repo(tmp_path, hook_guard="#!/usr/bin/env python3\n# locally edited guard\n")
+    assert _run(tmp_path, repo) == 1
+    out = capsys.readouterr().out
+    assert "drift: modified" in out
+    assert ".githooks/raw_data_guard.py" in out

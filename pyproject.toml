@@ -1,6 +1,6 @@
 [project]
 name = "lab-repo-kit"
-version = "0.3.0"
+version = "0.4.0"
 description = "Tran Memory Lab shared validators, raw-data hook, and agent-policy fragments"
 requires-python = ">=3.10"
 
@@ -9,6 +9,10 @@ lab-raw-data-guard = "lab_repo_kit.raw_data_guard:main"
 lab-check-vendored = "lab_repo_kit.check_vendored:main"
 lab-init-repo = "lab_repo_kit.init_repo:main"
 lab-check-taxonomy = "lab_repo_kit.check_taxonomy:main"
+lab-install-githooks = "lab_repo_kit.install_githooks:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.8"]
 
 [build-system]
 requires = ["setuptools>=68"]

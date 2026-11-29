@@ -1,26 +1,28 @@
 # lab-repo-kit
 
-Versioned shared tooling for Tran Memory Lab repositories: the raw-data hook, validators,
-reusable CI workflows, and agent-policy text for vendoring. Consuming repositories pin a release
-tag (`v0.3.0`) and update only through an explicit pull request; nothing here updates a repository on its own.
+Versioned shared tooling for Tran Memory Lab repositories: the raw-data hook, tracked `.githooks/`
+installer, validators, reusable CI workflows, and agent-policy text for vendoring. Consuming
+repositories pin a release tag (`v0.4.0`) and update only through an explicit pull request; nothing
+here updates a repository on its own.
 
 This is a **Reusable Package & Tooling** repository. Consumers depend on tagged semantic versions — never point a downstream repository at a floating branch or untagged commit.
 
 ## Installation
 
-Consuming repositories pin the release tag (`v0.3.0`) across their pre-commit configuration, reusable CI workflows, and vendored `.lab-repo-kit/VERSION` stamp. For local development or direct CLI invocation:
+Consuming repositories pin the release tag (`v0.4.0`) across their pre-commit configuration, reusable CI workflows, and vendored `.lab-repo-kit/VERSION` stamp. For local development or direct CLI invocation:
 
 ```bash
 # Install a pinned release tag
-pip install "git+https://github.com/Tran-Memory-Lab/lab-repo-kit.git@v0.3.0"
+pip install "git+https://github.com/Tran-Memory-Lab/lab-repo-kit.git@v0.4.0"
 
-# Local editable install for development
-pip install -e . pytest
+# Local development with uv
+uv sync --locked
+uv run pytest -q
 ```
 
 ## Quick start & usage
 
-### Pinned consumption (`v0.3.0`)
+### Pinned consumption (`v0.4.0`)
 
 Keep these three pins equal across every consuming repository:
 
@@ -29,7 +31,7 @@ Keep these three pins equal across every consuming repository:
 ```yaml
 repos:
   - repo: https://github.com/Tran-Memory-Lab/lab-repo-kit
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: lab-raw-data-guard
 ```
@@ -37,21 +39,33 @@ repos:
 The hook entry is `lab-raw-data-guard --`; pre-commit appends filenames after the `--`
 separator, so a tracked file named like an option (`--help`) is scanned, not interpreted.
 
-**2. Reusable workflows** — `.github/workflows/lab-checks.yml`:
+**2. Tracked `.githooks/`** — install zero-setup repository hooks and activate `core.hooksPath`:
+
+```bash
+lab-install-githooks --repo . --test-cmd ".venv/bin/pytest -q"
+
+# Unity / Git LFS repositories
+lab-install-githooks --repo . --with-lfs --exclude-prefix Assets/ --exclude-prefix Packages/ --no-commit-msg
+```
+
+Contributors cloning a repository that tracks `.githooks/` activate it once per clone with
+`git config core.hooksPath .githooks`.
+
+**3. Reusable workflows** — `.github/workflows/lab-checks.yml`:
 
 ```yaml
 name: lab-checks
 on: [pull_request, push]
 jobs:
   raw-data:
-    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/raw-data-check.yml@v0.3.0
-    with: { kit-ref: v0.3.0 }
+    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/raw-data-check.yml@v0.4.0
+    with: { kit-ref: v0.4.0 }
   kit-drift:
-    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/kit-drift.yml@v0.3.0
-    with: { kit-ref: v0.3.0 }
+    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/kit-drift.yml@v0.4.0
+    with: { kit-ref: v0.4.0 }
 ```
 
-**3. Vendored policy** — copy `policy/*.md` into `.lab-repo-kit/` and write `0.3.0` to
+**4. Vendored policy** — copy `policy/*.md` into `.lab-repo-kit/` and write `0.4.0` to
 `.lab-repo-kit/VERSION`. Reference `.lab-repo-kit/lab-policy.md` from the repository's
 `AGENTS.md`; do not edit the vendored copy.
 
@@ -73,7 +87,8 @@ Callers that run the guard directly must put `--` before filenames, for example
 | Entry point / Artifact | Purpose | Stability |
 |---|---|---|
 | `lab-raw-data-guard` (`lab_repo_kit.raw_data_guard:main`) | Pre-commit hook and CLI validator checking paths, extensions, file size, and CSV/TSV headers | Experimental (`0.x`) |
-| `lab-check-vendored` (`lab_repo_kit.check_vendored:main`) | Report-only drift check verifying `.lab-repo-kit/` and `.lab-repo-kit/VERSION` match the pinned release | Experimental (`0.x`) |
+| `lab-install-githooks` (`lab_repo_kit.install_githooks:main`) | Installs tracked `.githooks/` (`raw_data_guard.py`, `pre-commit`, `commit-msg`, optional Git LFS hooks) and sets `core.hooksPath` | Experimental (`0.x`) |
+| `lab-check-vendored` (`lab_repo_kit.check_vendored:main`) | Report-only drift check verifying `.lab-repo-kit/`, `.lab-repo-kit/VERSION`, and optional `.githooks/raw_data_guard.py` match the pinned release | Experimental (`0.x`) |
 | `lab-init-repo` (`lab_repo_kit.init_repo:main`) | Provisions a new repository in Tran-Memory-Lab with taxonomy metadata and topics | Experimental (`0.x`) |
 | `lab-check-taxonomy` (`lab_repo_kit.check_taxonomy:main`) | Audits all organization repositories for custom property and topic compliance | Experimental (`0.x`) |
 | `.github/workflows/raw-data-check.yml` | Reusable workflow (`workflow_call`, `kit-ref` input) running `lab-raw-data-guard` in CI | Experimental (`0.x`) |
@@ -84,8 +99,8 @@ Callers that run the guard directly must put `--` before filenames, for example
 
 ### What the raw-data guard does and does not catch
 
-It flags blocked extensions (video, audio, eye-tracking recordings, archives, spreadsheets),
-participant-data paths (`raw/`, `participants/`, `sub-01`, `P001_`, `uxf_data/`), files over
+It flags blocked extensions (video, audio, eye-tracking and PsychoPy recordings, archives, spreadsheets),
+participant-data paths (`raw/`, `participants/`, `sub-01`, `sub-YA001`, `P001_`, `uxf_data/`), files over
 5 MB, and CSV/TSV headers with participant-identifier or raw-gaze columns. Files under
 `fixtures/synthetic/` skip the path and header checks but not the extension and size checks.
 
@@ -98,20 +113,24 @@ cannot block a merge. These are guardrails; reviewers still have to look.
 
 | Path | Role |
 |---|---|
-| `src/lab_repo_kit/` | Package source (`raw_data_guard.py`, `check_vendored.py`, `init_repo.py`, `check_taxonomy.py`) |
+| `src/lab_repo_kit/` | Package source (`raw_data_guard.py`, `install_githooks.py`, `check_vendored.py`, `init_repo.py`, `check_taxonomy.py`) |
+| `.githooks/` | Tracked local git hooks (`raw_data_guard.py`, `pre-commit`, `commit-msg`) |
 | `policy/` | Vendored agent-policy fragments (`policy/lab-policy.md`) |
 | `.github/workflows/` | Package CI (`ci.yml`), reusable workflows (`raw-data-check.yml`, `kit-drift.yml`, `python-syntax-check.yml`), and the scheduled `taxonomy-audit.yml` |
 | `.pre-commit-hooks.yaml` | Pre-commit hook definition (`lab-raw-data-guard`) |
 | `tests/` | Unit and contract test suite (`fixtures/synthetic/` contains synthetic-only test data) |
-| `pyproject.toml` | Package metadata, console script entry points, and Ruff configuration |
-| `VERSION` | Canonical version string (`0.3.0`) |
+| `pyproject.toml` | Package metadata, console script entry points, dev dependency groups, and Ruff configuration |
+| `uv.lock` | Locked development environment (`pytest`, `ruff`) |
+| `VERSION` | Canonical version string (`0.4.0`) |
 | `CHANGELOG.md` | Release history and semantic-versioning notes |
 
 ## Development, tests & release policy
 
 ```bash
-pip install -e . pytest
-pytest -q
+uv sync --locked
+uv run pytest -q
+uv run ruff check .
+uv run ruff format --check .
 ```
 
 Test data is synthetic only.
@@ -121,7 +140,7 @@ Test data is synthetic only.
 
 ## Contributing
 
-Open an issue or pull request against `main`, ensure `pytest -q` passes with synthetic-only fixtures, and keep `VERSION` and `CHANGELOG.md` synchronized when preparing a tagged release.
+Open an issue or pull request against `main`, ensure `uv run pytest -q` and Ruff checks pass with synthetic-only fixtures, and keep `VERSION` and `CHANGELOG.md` synchronized when preparing a tagged release.
 
 <!-- Public/Archival Release Checklist (uncomment and populate when publishing publicly):
 ## Public release, license & citation
