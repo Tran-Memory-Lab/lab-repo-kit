@@ -514,11 +514,11 @@ def test_pre_commit_parses_leading_env_vars_without_shell_and_quotes_windows_pat
     assert compound_marker.read_text(encoding="utf-8") == str(tmp_path)
 
     rendered = render_pre_commit(test_cmd=".venv/bin/python verify.py")
-    assert "shell=False" in rendered
+    assert "shell=use_shell" in rendered
     assert "subprocess.list2cmdline" in rendered
     assert r"(?<!\S)\.venv/bin/(?:pytest|python)(?!\S)" in rendered
 
-    # Extract rendered _quote_for_shell and _prepare_nt_argv and test under simulated os.name=='nt'.
+    # Extract rendered _quote_for_shell and _prepare_nt_exec and test under simulated os.name=='nt'.
     py_body = rendered.split("\"$PYTHON\" - <<'PY'\n", 1)[1].rsplit("\nPY\n", 1)[0]
     fn_start = py_body.index("def _quote_for_shell(")
     fn_end = py_body.index("\n\nif TEST_CMD", fn_start)
@@ -529,14 +529,21 @@ def test_pre_commit_parses_leading_env_vars_without_shell_and_quotes_windows_pat
         "class _FakeOS:\n"
         "    name = 'nt'\n"
         "os = _FakeOS()\n"
-        "shutil.which = lambda cmd, path=None: r'C:\\Program Files\\nodejs\\npm.cmd' "
-        "if cmd == 'npm' else None\n"
+        "shutil.which = lambda cmd, path=None: (\n"
+        "    r'C:\\Program Files\\nodejs\\npm.cmd' if cmd == 'npm'\n"
+        "    else r'C:\\Python312\\python.exe' if cmd == 'python'\n"
+        "    else None\n"
+        ")\n"
         f"{py_body[fn_start:fn_end]}\n"
         "assert _quote_for_shell(['.venv/Scripts/python.exe']) == r'.venv\\Scripts\\python.exe'\n"
         "assert _quote_for_shell([r'C:\\Program Files\\Python310\\python.exe']) == "
         "r'\"C:\\Program Files\\Python310\\python.exe\"'\n"
-        "assert _prepare_nt_argv(['npm', 'test'], {'PATH': ''}) == "
-        "['cmd', '/c', r'C:\\Program Files\\nodejs\\npm.cmd', 'test']\n",
+        "assert _prepare_nt_exec(['npm', 'test'], {'PATH': ''}) == (\n"
+        "    [r'C:\\Program Files\\nodejs\\npm.cmd', 'test'], True\n"
+        ")\n"
+        "assert _prepare_nt_exec(['python', 'verify.py'], {'PATH': ''}) == (\n"
+        "    [r'C:\\Python312\\python.exe', 'verify.py'], False\n"
+        ")\n",
         encoding="utf-8",
     )
     nt_probe = subprocess.run(
