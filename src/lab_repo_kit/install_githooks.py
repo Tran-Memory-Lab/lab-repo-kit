@@ -8,13 +8,33 @@ Writes executable hooks under ``<repo>/.githooks/`` (`raw_data_guard.py`, `pre-c
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 LFS_HOOKS: tuple[str, ...] = ("post-checkout", "post-commit", "post-merge", "pre-push")
 MAC_USER_PATH_PREFIX = "/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
+GIT_REPO_ENV_VARS: tuple[str, ...] = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_PREFIX",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+)
+
+
+def _clean_git_env(base_env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Return an environment dict with repo-targeting ``GIT_*`` variables removed."""
+    env = dict(os.environ if base_env is None else base_env)
+    for var in GIT_REPO_ENV_VARS:
+        env.pop(var, None)
+    return env
 
 
 def repo_uses_lfs(repo: Path) -> bool:
@@ -173,6 +193,8 @@ for _git_var in (
     "GIT_PREFIX",
     "GIT_OBJECT_DIRECTORY",
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
 ):
     sub_env.pop(_git_var, None)
 configured_uv_cache = Path(sub_env.get("UV_CACHE_DIR") or (Path.home() / ".cache" / "uv"))
@@ -444,6 +466,7 @@ def install_githooks(
             ["git", "-C", str(repo), "config", "core.hooksPath", ".githooks"],
             capture_output=True,
             text=True,
+            env=_clean_git_env(),
             check=False,
         )
         if proc.returncode != 0:

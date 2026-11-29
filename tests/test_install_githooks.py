@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from lab_repo_kit.install_githooks import (
+    GIT_REPO_ENV_VARS,
     LFS_HOOKS,
     MAC_USER_PATH_PREFIX,
     main,
@@ -19,13 +20,21 @@ from lab_repo_kit.install_githooks import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
+def _clean_env(
+    overrides: dict[str, str] | None = None, *, drop: tuple[str, ...] = ()
+) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k not in GIT_REPO_ENV_VARS and k not in drop}
+    if overrides:
+        env.update(overrides)
+    return env
+
+
 def _git(repo: Path, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
-    merged_env = {**os.environ, **(env or {})}
     return subprocess.run(
         ["git", "-C", str(repo), *args],
         capture_output=True,
         text=True,
-        env=merged_env,
+        env=_clean_env(env),
         check=False,
     )
 
@@ -127,8 +136,7 @@ def test_pre_commit_sets_fallback_uv_cache_dir_and_prefers_venv_ruff(tmp_path: P
     )
 
     _stage_file(repo, "src/mod.py", "VALUE = 42\n")
-    env = {k: v for k, v in os.environ.items() if k != "UV_CACHE_DIR"}
-    env["HOME"] = str(ro_home)
+    env = _clean_env({"HOME": str(ro_home)}, drop=("UV_CACHE_DIR",))
     try:
         res = subprocess.run(
             [str(repo / ".githooks" / "pre-commit")],
@@ -205,12 +213,13 @@ def test_with_lfs_and_gitattributes_generate_executable_lfs_hooks(tmp_path: Path
         encoding="utf-8",
     )
     fake_git_lfs.chmod(0o755)
-    lfs_env = {
-        **os.environ,
-        "HOME": str(lfs_home),
-        "GIT_EXEC_PATH": str(local_bin),
-        "PATH": "/usr/bin:/bin",
-    }
+    lfs_env = _clean_env(
+        {
+            "HOME": str(lfs_home),
+            "GIT_EXEC_PATH": str(local_bin),
+            "PATH": "/usr/bin:/bin",
+        }
+    )
 
     for hook_name in LFS_HOOKS:
         hook_path = repo / ".githooks" / hook_name
@@ -265,8 +274,7 @@ def test_commit_msg_preserves_check_orientation_when_present_and_exits_zero_when
     # 1. Absent check_orientation.py -> exits 0 cleanly.
     absent_home = tmp_path / "absent-home"
     absent_home.mkdir()
-    env_absent = {k: v for k, v in os.environ.items() if k not in {"LAB_CHECK_ORIENTATION"}}
-    env_absent["HOME"] = str(absent_home)
+    env_absent = _clean_env({"HOME": str(absent_home)}, drop=("LAB_CHECK_ORIENTATION",))
     res_absent = subprocess.run(
         [str(commit_msg_hook), str(msg_file)],
         cwd=repo,
@@ -365,3 +373,24 @@ def test_linked_git_worktree_commit_runs_hooks_cleanly(tmp_path: Path) -> None:
     blocked = _git(wt, "commit", "-m", "bad: raw data in worktree")
     assert blocked.returncode != 0
     assert "participant-data path" in (blocked.stdout + blocked.stderr)
+
+
+def test_git_dir_env_does_not_leak_into_installer_or_test_helpers(
+    tmp_path: Path, monkeypatch
+) -> None:
+    sentinel = _init_repo(tmp_path, "sentinel")
+    assert _git(sentinel, "config", "user.name", "Sentinel Owner").returncode == 0
+    assert _git(sentinel, "config", "user.email", "sentinel@example.invalid").returncode == 0
+
+    monkeypatch.setenv("GIT_DIR", str(sentinel / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(sentinel))
+
+    target = _init_repo(tmp_path, "target")
+    assert main(["--repo", str(target)]) == 0
+
+    assert _git(target, "config", "--get", "core.hooksPath").stdout.strip() == ".githooks"
+    assert _git(sentinel, "config", "--get", "core.hooksPath").returncode != 0
+    assert _git(sentinel, "config", "--get", "user.name").stdout.strip() == "Sentinel Owner"
+    assert (
+        _git(sentinel, "config", "--get", "user.email").stdout.strip() == "sentinel@example.invalid"
+    )

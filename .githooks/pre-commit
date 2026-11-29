@@ -99,6 +99,8 @@ for _git_var in (
     "GIT_PREFIX",
     "GIT_OBJECT_DIRECTORY",
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
 ):
     sub_env.pop(_git_var, None)
 configured_uv_cache = Path(sub_env.get("UV_CACHE_DIR") or (Path.home() / ".cache" / "uv"))

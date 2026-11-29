@@ -24,7 +24,7 @@ uv run pytest -q
 
 ### Pinned consumption (`v0.4.0`)
 
-Keep these three pins equal across every consuming repository:
+Keep these four pins equal across every consuming repository:
 
 **1. Pre-commit hook** — `.pre-commit-config.yaml`:
 
