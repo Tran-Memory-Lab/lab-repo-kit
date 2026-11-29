@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 from lab_repo_kit.install_githooks import (
@@ -150,7 +152,9 @@ def test_pre_commit_sets_fallback_uv_cache_dir_and_prefers_venv_ruff(tmp_path: P
         unwritable_cache.chmod(0o755)
 
     assert res.returncode == 0, res.stdout + res.stderr
-    assert uv_cache_record.read_text(encoding="utf-8") == "/tmp/uv-cache"
+    assert uv_cache_record.read_text(encoding="utf-8") == str(
+        Path(tempfile.gettempdir()) / "uv-cache"
+    )
     assert "venv-ruff:check" in ruff_log.read_text(encoding="utf-8")
 
 
@@ -426,3 +430,126 @@ def test_pre_commit_venv_python_fallback_runs_without_local_venv(tmp_path: Path)
     )
     assert res.returncode == 0, res.stdout + res.stderr
     assert marker.read_text(encoding="utf-8") == "ok"
+
+
+def test_pre_commit_parses_leading_env_vars_without_shell_and_quotes_windows_paths(
+    tmp_path: Path,
+) -> None:
+    repo = _init_repo(tmp_path, "env-prefix")
+    marker = tmp_path / "env_seen.txt"
+    (repo / "check_env.py").write_text(
+        "import os\n"
+        "from pathlib import Path\n"
+        f"Path({str(marker)!r}).write_text(\n"
+        '    "|".join([\n'
+        '        os.environ.get("LAB_BLENDER", "<unset>"),\n'
+        '        os.environ.get("PYTHONPATH", "<unset>"),\n'
+        '        os.environ.get("QUOTED_OPTS", "<unset>"),\n'
+        '        os.environ.get("EMPTY_QUOTED", "<unset>"),\n'
+        '        os.environ.get("EMPTY_BARE", "<unset>"),\n'
+        "    ]),\n"
+        '    encoding="utf-8",\n'
+        ")\n",
+        encoding="utf-8",
+    )
+    assert (
+        main(
+            [
+                "--repo",
+                str(repo),
+                "--no-git-config",
+                "--test-cmd",
+                (
+                    'LAB_BLENDER=/nonexistent PYTHONPATH=src QUOTED_OPTS="-p no:cacheprovider" '
+                    'EMPTY_QUOTED="" EMPTY_BARE= .venv/bin/python check_env.py'
+                ),
+            ]
+        )
+        == 0
+    )
+    _stage_file(repo, "check_env.py", (repo / "check_env.py").read_text(encoding="utf-8"))
+    res = subprocess.run(
+        [str(repo / ".githooks" / "pre-commit")],
+        cwd=repo,
+        env=_clean_env({"HOME": str(tmp_path)}),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert marker.read_text(encoding="utf-8") == "/nonexistent|src|-p no:cacheprovider||"
+
+    # Compound (&&) command with $ expansion uses shell=True + _quote_for_shell end-to-end.
+    compound_marker = tmp_path / "compound.txt"
+    (repo / "compound.py").write_text(
+        "import os\n"
+        "from pathlib import Path\n"
+        f"Path({str(compound_marker)!r}).write_text(\n"
+        '    os.environ.get("EXPANDED_HOME", ""), encoding="utf-8"\n'
+        ")\n",
+        encoding="utf-8",
+    )
+    assert (
+        main(
+            [
+                "--repo",
+                str(repo),
+                "--no-git-config",
+                "--test-cmd",
+                "EXPANDED_HOME=$HOME .venv/bin/python compound.py && .venv/bin/python check_env.py",
+            ]
+        )
+        == 0
+    )
+    _stage_file(repo, "compound.py", (repo / "compound.py").read_text(encoding="utf-8"))
+    res_compound = subprocess.run(
+        [str(repo / ".githooks" / "pre-commit")],
+        cwd=repo,
+        env=_clean_env({"HOME": str(tmp_path)}),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_compound.returncode == 0, res_compound.stdout + res_compound.stderr
+    assert compound_marker.read_text(encoding="utf-8") == str(tmp_path)
+
+    rendered = render_pre_commit(test_cmd=".venv/bin/python verify.py")
+    assert "shell=use_shell" in rendered
+    assert "subprocess.list2cmdline" in rendered
+    assert r"(?<!\S)\.venv/bin/(?:pytest|python)(?!\S)" in rendered
+
+    # Extract rendered _quote_for_shell and _prepare_nt_exec and test under simulated os.name=='nt'.
+    py_body = rendered.split("\"$PYTHON\" - <<'PY'\n", 1)[1].rsplit("\nPY\n", 1)[0]
+    fn_start = py_body.index("def _quote_for_shell(")
+    fn_end = py_body.index("\n\nif TEST_CMD", fn_start)
+    probe_script = tmp_path / "probe_nt_quote.py"
+    probe_script.write_text(
+        "import shlex, shutil, subprocess\n"
+        "from pathlib import Path\n"
+        "class _FakeOS:\n"
+        "    name = 'nt'\n"
+        "os = _FakeOS()\n"
+        "shutil.which = lambda cmd, path=None: (\n"
+        "    r'C:\\Program Files\\nodejs\\npm.cmd' if cmd == 'npm'\n"
+        "    else r'C:\\Python312\\python.exe' if cmd == 'python'\n"
+        "    else None\n"
+        ")\n"
+        f"{py_body[fn_start:fn_end]}\n"
+        "assert _quote_for_shell(['.venv/Scripts/python.exe']) == r'.venv\\Scripts\\python.exe'\n"
+        "assert _quote_for_shell([r'C:\\Program Files\\Python310\\python.exe']) == "
+        "r'\"C:\\Program Files\\Python310\\python.exe\"'\n"
+        "assert _prepare_nt_exec(['npm', 'test'], {'PATH': ''}) == (\n"
+        "    [r'C:\\Program Files\\nodejs\\npm.cmd', 'test'], True\n"
+        ")\n"
+        "assert _prepare_nt_exec(['python', 'verify.py'], {'PATH': ''}) == (\n"
+        "    [r'C:\\Python312\\python.exe', 'verify.py'], False\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    nt_probe = subprocess.run(
+        [sys.executable, str(probe_script)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert nt_probe.returncode == 0, nt_probe.stdout + nt_probe.stderr

@@ -129,6 +129,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 EXCLUDE_PREFIXES = {norm_prefixes!r}
@@ -200,7 +201,7 @@ for _git_var in (
     sub_env.pop(_git_var, None)
 configured_uv_cache = Path(sub_env.get("UV_CACHE_DIR") or (Path.home() / ".cache" / "uv"))
 if not _uv_cache_writable(configured_uv_cache):
-    sub_env["UV_CACHE_DIR"] = "/tmp/uv-cache"
+    sub_env["UV_CACHE_DIR"] = str(Path(tempfile.gettempdir()) / "uv-cache")
 
 res = subprocess.run(
     ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
@@ -308,31 +309,84 @@ if py_files:
             sys.exit(comp.returncode)
 
 # 4. Optional repository test command when non-Markdown files are staged.
-if TEST_CMD and any(not rel.lower().endswith(".md") for rel in staged):
-    cmd_to_run = TEST_CMD
-    if ".venv/bin/pytest" in cmd_to_run and not Path(".venv/bin/pytest").is_file():
+def _resolve_venv_runner(token: str, path: str | None = None) -> list[str]:
+    if token == ".venv/bin/pytest":
+        if Path(".venv/bin/pytest").is_file() and os.access(".venv/bin/pytest", os.X_OK):
+            return [str(Path(".venv/bin/pytest"))]
         if Path(".venv/Scripts/pytest.exe").is_file():
-            fallback = ".venv/Scripts/pytest.exe"
-        elif Path("uv.lock").is_file() and shutil.which("uv"):
-            fallback = "uv run --frozen pytest"
-        else:
-            fallback = "pytest" if shutil.which("pytest") else "uv run --frozen pytest"
-        cmd_to_run = cmd_to_run.replace(".venv/bin/pytest", fallback)
-    if ".venv/bin/python" in cmd_to_run and not Path(".venv/bin/python").is_file():
+            return [str(Path(".venv/Scripts/pytest.exe"))]
+        if Path("uv.lock").is_file() and shutil.which("uv", path=path):
+            return ["uv", "run", "--frozen", "pytest"]
+        if shutil.which("uv", path=path) and Path("pyproject.toml").is_file():
+            return ["uv", "run", "pytest"]
+        if shutil.which("pytest", path=path):
+            return ["pytest"]
+        return [sys.executable, "-m", "pytest"]
+    if token == ".venv/bin/python":
+        if Path(".venv/bin/python").is_file() and os.access(".venv/bin/python", os.X_OK):
+            return [str(Path(".venv/bin/python"))]
         if Path(".venv/Scripts/python.exe").is_file():
-            py_fallback = ".venv/Scripts/python.exe"
-        elif Path("uv.lock").is_file() and shutil.which("uv"):
-            py_fallback = "uv run --frozen python"
-        else:
-            py_fallback = shlex.quote(sys.executable)
-        cmd_to_run = cmd_to_run.replace(".venv/bin/python", py_fallback)
-    test_proc = subprocess.run(
-        cmd_to_run,
-        shell=True,
-        stdin=subprocess.DEVNULL,
-        env=sub_env,
-        check=False,
+            return [str(Path(".venv/Scripts/python.exe"))]
+        if Path("uv.lock").is_file() and shutil.which("uv", path=path):
+            return ["uv", "run", "--frozen", "python"]
+        return [sys.executable]
+    return [token]
+
+
+def _quote_for_shell(argv: list[str]) -> str:
+    if os.name == "nt":
+        norm = [a.replace("/", "\\\\") if a.startswith(".venv/") else a for a in argv]
+        return subprocess.list2cmdline(norm)
+    return " ".join(shlex.quote(a) for a in argv)
+
+
+def _prepare_nt_exec(argv: list[str], env: dict[str, str]) -> tuple[list[str], bool]:
+    if os.name != "nt" or not argv:
+        return argv, False
+    exe = argv[0]
+    if not Path(exe).is_file():
+        found = shutil.which(exe, path=env.get("PATH"))
+        if found:
+            exe = found
+    use_shell = exe.lower().endswith((".cmd", ".bat"))
+    return [exe, *argv[1:]], use_shell
+
+
+if TEST_CMD and any(not rel.lower().endswith(".md") for rel in staged):
+    test_env = dict(sub_env)
+    cmd_rest = TEST_CMD.strip()
+    has_shell_ops = any(
+        op in cmd_rest for op in ("&", "|", ";", ">", "<", "$", "`", "*", "?", "(", ")")
     )
+    if not has_shell_ops:
+        tokens = shlex.split(cmd_rest, posix=True)
+        while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+            env_key, env_val = tokens.pop(0).split("=", 1)
+            test_env[env_key] = env_val
+        if not tokens:
+            sys.exit(0)
+        resolved = _resolve_venv_runner(tokens[0], path=test_env.get("PATH"))
+        argv, use_shell = _prepare_nt_exec([*resolved, *tokens[1:]], test_env)
+        test_proc = subprocess.run(
+            argv,
+            shell=use_shell,
+            stdin=subprocess.DEVNULL,
+            env=test_env,
+            check=False,
+        )
+    else:
+        cmd_to_run = re.sub(
+            r"(?<!\\S)\\.venv/bin/(?:pytest|python)(?!\\S)",
+            lambda m: _quote_for_shell(_resolve_venv_runner(m.group(0), path=test_env.get("PATH"))),
+            cmd_rest,
+        )
+        test_proc = subprocess.run(
+            cmd_to_run,
+            shell=True,
+            stdin=subprocess.DEVNULL,
+            env=test_env,
+            check=False,
+        )
     if test_proc.returncode != 0:
         sys.exit(test_proc.returncode)
 PY
