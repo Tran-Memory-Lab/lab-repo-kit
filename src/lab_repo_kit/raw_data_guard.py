@@ -163,7 +163,8 @@ def main(argv: list[str] | None = None) -> int:
     if failed:
         print(
             "\nLikely raw participant data. Keep it in approved institutional storage.\n"
-            "Synthetic fixtures belong under fixtures/synthetic/ (extension and size checks still apply)."
+            "Synthetic fixtures belong under fixtures/synthetic/ "
+            "(extension and size checks still apply)."
         )
     return failed
 

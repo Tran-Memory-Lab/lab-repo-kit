@@ -250,7 +250,7 @@ if py_files:
     if RUFF_FORMAT:
         ruff_prefix = [ruff_bin] if ruff_bin else [sys.executable, "-m", "ruff"]
         chk = subprocess.run(
-            [*ruff_prefix, "check", *select_args, "--", *py_files],
+            [*ruff_prefix, "check", "--force-exclude", *select_args, "--", *py_files],
             stdin=subprocess.DEVNULL,
             env=sub_env,
             check=False,
@@ -258,7 +258,7 @@ if py_files:
         if chk.returncode != 0:
             sys.exit(chk.returncode)
         fmt = subprocess.run(
-            [*ruff_prefix, "format", "--check", "--", *py_files],
+            [*ruff_prefix, "format", "--check", "--force-exclude", "--", *py_files],
             stdin=subprocess.DEVNULL,
             env=sub_env,
             check=False,
@@ -267,7 +267,7 @@ if py_files:
             sys.exit(fmt.returncode)
     elif ruff_bin:
         chk = subprocess.run(
-            [ruff_bin, "check", *select_args, "--", *py_files],
+            [ruff_bin, "check", "--force-exclude", *select_args, "--", *py_files],
             stdin=subprocess.DEVNULL,
             env=sub_env,
             check=False,
