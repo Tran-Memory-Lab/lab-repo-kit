@@ -14,7 +14,8 @@ import os
 import shutil
 import subprocess
 import sys
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 DEFAULT_ORG = "Tran-Memory-Lab"
 
@@ -38,7 +39,7 @@ EXPECTED_BASELINE_TOPICS: dict[str, list[str]] = {
 def fetch_org_properties(org: str = DEFAULT_ORG) -> dict[str, str | None]:
     """Fetch custom property values for all repositories in the organization."""
     cmd = ["gh", "api", f"/orgs/{org}/properties/values"]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if res.returncode != 0:
         raise RuntimeError(f"Failed to query org properties: {res.stderr.strip()}")
 
@@ -53,7 +54,7 @@ def fetch_org_properties(org: str = DEFAULT_ORG) -> dict[str, str | None]:
 def fetch_repo_topics(repo_name: str, org: str = DEFAULT_ORG) -> list[str]:
     """Fetch assigned topics for a specific repository."""
     cmd = ["gh", "api", f"/repos/{org}/{repo_name}/topics"]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if res.returncode != 0:
         return []
     return json.loads(res.stdout).get("names", [])
@@ -100,7 +101,7 @@ def run_audit(
     print(f"Auditing taxonomy compliance for organization '{org}'...\n")
     try:
         org_props = fetch_org_properties(org)
-    except Exception as e:
+    except (RuntimeError, json.JSONDecodeError, OSError) as e:
         print(f"Error fetching organization properties: {e}", file=sys.stderr)
         return 1
 
@@ -116,13 +117,15 @@ def run_audit(
         if not compliant:
             total_violations += 1
 
-        audit_records.append({
-            "repo": repo,
-            "category": category or "UNASSIGNED",
-            "topics": topics,
-            "compliant": compliant,
-            "issues": issues,
-        })
+        audit_records.append(
+            {
+                "repo": repo,
+                "category": category or "UNASSIGNED",
+                "topics": topics,
+                "compliant": compliant,
+                "issues": issues,
+            }
+        )
 
     # Print Console Summary
     header = f"{'Repository':<26} | {'repo-category':<17} | {'Status':<8} | {'Topics / Issues'}"
@@ -130,11 +133,15 @@ def run_audit(
     print("-" * len(header) + "-" * 25)
     for rec in audit_records:
         status_str = "✓ PASS" if rec["compliant"] else "✗ FAIL"
-        details = ", ".join(rec["topics"]) if rec["compliant"] else f"ISSUES: {'; '.join(rec['issues'])}"
+        details = (
+            ", ".join(rec["topics"]) if rec["compliant"] else f"ISSUES: {'; '.join(rec['issues'])}"
+        )
         print(f"{rec['repo']:<26} | {rec['category']:<17} | {status_str:<8} | {details}")
 
     print("\n" + "=" * 65)
-    print(f"Summary: {len(audit_records) - total_violations}/{len(audit_records)} repositories compliant.")
+    print(
+        f"Summary: {len(audit_records) - total_violations}/{len(audit_records)} repositories compliant."
+    )
     if total_violations > 0:
         print(f"WARNING: {total_violations} repository taxonomy violation(s) detected.")
     else:
@@ -156,24 +163,36 @@ def run_audit(
         ]
         for rec in audit_records:
             icon = "✅ Pass" if rec["compliant"] else "❌ Fail"
-            topic_or_issue = f"`{', '.join(rec['topics'])}`" if rec["compliant"] else f"**Issues:** {', '.join(rec['issues'])}"
-            md_lines.append(f"| `{rec['repo']}` | `{rec['category']}` | {icon} | {topic_or_issue} |")
+            topic_or_issue = (
+                f"`{', '.join(rec['topics'])}`"
+                if rec["compliant"]
+                else f"**Issues:** {', '.join(rec['issues'])}"
+            )
+            md_lines.append(
+                f"| `{rec['repo']}` | `{rec['category']}` | {icon} | {topic_or_issue} |"
+            )
 
         md_content = "\n".join(md_lines) + "\n"
         try:
-            with open(target_md, "a" if gh_step_summary and target_md == gh_step_summary else "w") as f:
+            with open(
+                target_md, "a" if gh_step_summary and target_md == gh_step_summary else "w"
+            ) as f:
                 f.write(md_content)
             if not gh_step_summary or target_md != gh_step_summary:
                 print(f"Markdown report written to {target_md}")
-        except Exception as e:
+        except OSError as e:
             print(f"Warning: Failed to write markdown report: {e}", file=sys.stderr)
 
     return 1 if total_violations > 0 else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Audit Tran-Memory-Lab repository taxonomy compliance.")
-    parser.add_argument("--org", default=DEFAULT_ORG, help=f"Organization name (default: {DEFAULT_ORG})")
+    parser = argparse.ArgumentParser(
+        description="Audit Tran-Memory-Lab repository taxonomy compliance."
+    )
+    parser.add_argument(
+        "--org", default=DEFAULT_ORG, help=f"Organization name (default: {DEFAULT_ORG})"
+    )
     parser.add_argument("--repo", help="Check a single repository instead of all")
     parser.add_argument(
         "--no-strict",

@@ -4,6 +4,9 @@ Reads .lab-repo-kit/VERSION in the consuming repository and checks, against a ch
 of the kit at that tag:
 
 - vendored policy files match the kit's policy/*.md, with none missing, modified, or surplus;
+- if ``.githooks/raw_data_guard.py`` exists, its contents (after stripping an optional
+  leading ``#!/usr/bin/env python3\\n`` shebang) match the kit's
+  ``src/lab_repo_kit/raw_data_guard.py``;
 - every kit reference in .pre-commit-config.yaml and .github/workflows/*.yml(.yaml)
   (hook rev, ``uses:`` tag, pip-install tag, ``kit-ref``, ``KIT_REF``) equals ``v`` plus
   the vendored VERSION.
@@ -21,6 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 KIT_URL_FRAGMENT = "Tran-Memory-Lab/lab-repo-kit"
+PYTHON_SHEBANG = "#!/usr/bin/env python3\n"
 
 _REPO_LINE = re.compile(r"^\s*-?\s*repo:\s*(\S+)")
 _REV_LINE = re.compile(r"""^\s*rev:\s*['"]?([^\s'"#]+)""")
@@ -28,6 +32,12 @@ _USES = re.compile(r"""\buses:\s*['"]?[^\s'"@]*lab-repo-kit(?:/[^\s'"@]*)?@([^\s
 _PIP = re.compile(r"""lab-repo-kit(?:\.git)?@([^\s'"#]+)""")
 _KIT_REF = re.compile(r"""\bkit-ref:[ \t]*['"]?([^\s'"},#]+)""")
 _KIT_REF_ENV = re.compile(r"""\bKIT_REF:[ \t]*['"]?([^\s'"},#]+)""")
+
+
+def _strip_python_shebang(text: str) -> str:
+    if text.startswith(PYTHON_SHEBANG):
+        return text[len(PYTHON_SHEBANG) :]
+    return text
 
 
 def _is_expression(ref: str) -> bool:
@@ -109,6 +119,20 @@ def main(argv: list[str] | None = None) -> int:
     for dst in sorted(vendored.glob("*.md")):
         if dst.name not in kit_policy:
             drift.append(f"surplus {dst}")
+
+    hook_guard = repo / ".githooks" / "raw_data_guard.py"
+    if not hook_guard.is_file():
+        notes.append("no .githooks/raw_data_guard.py; hook guard not checked")
+    else:
+        kit_guard = kit / "src" / "lab_repo_kit" / "raw_data_guard.py"
+        if not kit_guard.is_file():
+            drift.append(f"missing {kit_guard}")
+        else:
+            actual_guard = _strip_python_shebang(hook_guard.read_text(encoding="utf-8"))
+            expected_guard = _strip_python_shebang(kit_guard.read_text(encoding="utf-8"))
+            if actual_guard != expected_guard:
+                drift.append(f"modified {hook_guard}")
+            checked.append(".githooks/raw_data_guard.py")
 
     def judge(label: str, refs: list[tuple[int, str, str]]) -> None:
         for no, _, ref in refs:

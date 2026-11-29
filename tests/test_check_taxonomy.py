@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import unittest
+
 from lab_repo_kit.check_taxonomy import audit_repository
 
 
 class TestCheckTaxonomy(unittest.TestCase):
     def test_audit_repository_success(self) -> None:
-        compliant, issues = audit_repository("open-attention-battery", "task-desktop", ["desktop-task", "psychopy"])
+        compliant, issues = audit_repository(
+            "open-attention-battery", "task-desktop", ["desktop-task", "psychopy"]
+        )
         self.assertTrue(compliant)
         self.assertEqual(len(issues), 0)
 
@@ -27,7 +30,9 @@ class TestCheckTaxonomy(unittest.TestCase):
 
     def test_audit_repository_missing_baseline_topic(self) -> None:
         # Category is task-desktop, but topic is only 'python' without 'desktop-task'
-        compliant, issues = audit_repository("mismatch-repo", "task-desktop", ["python", "spatial-memory"])
+        compliant, issues = audit_repository(
+            "mismatch-repo", "task-desktop", ["python", "spatial-memory"]
+        )
         self.assertFalse(compliant)
         self.assertTrue(any("Missing expected baseline topic" in issue for issue in issues))
 

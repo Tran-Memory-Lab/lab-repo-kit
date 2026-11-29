@@ -13,7 +13,7 @@ import json
 import shutil
 import subprocess
 import sys
-from typing import Sequence
+from collections.abc import Sequence
 
 DEFAULT_ORG = "Tran-Memory-Lab"
 
@@ -79,7 +79,10 @@ def init_repository(
 ) -> int:
     """Create and configure a repository with taxonomy metadata."""
     if category not in ALLOWED_CATEGORIES:
-        print(f"Error: Invalid category '{category}'. Allowed: {', '.join(ALLOWED_CATEGORIES)}", file=sys.stderr)
+        print(
+            f"Error: Invalid category '{category}'. Allowed: {', '.join(ALLOWED_CATEGORIES)}",
+            file=sys.stderr,
+        )
         return 1
 
     if not dry_run and not shutil.which("gh"):
@@ -103,8 +106,14 @@ def init_repository(
 
     if dry_run:
         print("[Dry-run] Would execute:")
-        print(f"  1. gh repo create {full_name} --{visibility} " + (f"--template {resolved_tmpl} " if resolved_tmpl else "") + (f'--description "{description}" ' if description else ""))
-        print(f"  2. gh api --method PATCH /orgs/{org}/properties/values -F repo-category={category}")
+        print(
+            f"  1. gh repo create {full_name} --{visibility} "
+            + (f"--template {resolved_tmpl} " if resolved_tmpl else "")
+            + (f'--description "{description}" ' if description else "")
+        )
+        print(
+            f"  2. gh api --method PATCH /orgs/{org}/properties/values -F repo-category={category}"
+        )
         print(f"  3. gh api --method PUT /repos/{full_name}/topics -F names={topics}")
         return 0
 
@@ -116,7 +125,7 @@ def init_repository(
     if description:
         create_cmd.extend(["--description", description])
 
-    res_create = subprocess.run(create_cmd, capture_output=True, text=True)
+    res_create = subprocess.run(create_cmd, capture_output=True, text=True, check=False)
     if res_create.returncode != 0:
         print(f"Error creating repository: {res_create.stderr.strip()}", file=sys.stderr)
         return res_create.returncode
@@ -133,6 +142,7 @@ def init_repository(
         input=json.dumps(prop_payload),
         capture_output=True,
         text=True,
+        check=False,
     )
     if res_prop.returncode != 0:
         print(f"Error setting custom property: {res_prop.stderr.strip()}", file=sys.stderr)
@@ -147,6 +157,7 @@ def init_repository(
         input=json.dumps(topic_payload),
         capture_output=True,
         text=True,
+        check=False,
     )
     if res_topics.returncode != 0:
         print(f"Error setting topics: {res_topics.stderr.strip()}", file=sys.stderr)
