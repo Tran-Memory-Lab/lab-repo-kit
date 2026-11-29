@@ -441,7 +441,13 @@ def test_pre_commit_parses_leading_env_vars_without_shell_and_quotes_windows_pat
         "import os\n"
         "from pathlib import Path\n"
         f"Path({str(marker)!r}).write_text(\n"
-        "    f\"{os.environ.get('LAB_BLENDER')}|{os.environ.get('PYTHONPATH')}\",\n"
+        '    "|".join([\n'
+        '        os.environ.get("LAB_BLENDER", "<unset>"),\n'
+        '        os.environ.get("PYTHONPATH", "<unset>"),\n'
+        '        os.environ.get("QUOTED_OPTS", "<unset>"),\n'
+        '        os.environ.get("EMPTY_QUOTED", "<unset>"),\n'
+        '        os.environ.get("EMPTY_BARE", "<unset>"),\n'
+        "    ]),\n"
         '    encoding="utf-8",\n'
         ")\n",
         encoding="utf-8",
@@ -453,7 +459,10 @@ def test_pre_commit_parses_leading_env_vars_without_shell_and_quotes_windows_pat
                 str(repo),
                 "--no-git-config",
                 "--test-cmd",
-                "LAB_BLENDER=/nonexistent PYTHONPATH=src .venv/bin/python check_env.py",
+                (
+                    'LAB_BLENDER=/nonexistent PYTHONPATH=src QUOTED_OPTS="-p no:cacheprovider" '
+                    'EMPTY_QUOTED="" EMPTY_BARE= .venv/bin/python check_env.py'
+                ),
             ]
         )
         == 0
@@ -468,27 +477,66 @@ def test_pre_commit_parses_leading_env_vars_without_shell_and_quotes_windows_pat
         check=False,
     )
     assert res.returncode == 0, res.stdout + res.stderr
-    assert marker.read_text(encoding="utf-8") == "/nonexistent|src"
+    assert marker.read_text(encoding="utf-8") == "/nonexistent|src|-p no:cacheprovider||"
+
+    # Compound (&&) command with $ expansion uses shell=True + _quote_for_shell end-to-end.
+    compound_marker = tmp_path / "compound.txt"
+    (repo / "compound.py").write_text(
+        "import os\n"
+        "from pathlib import Path\n"
+        f"Path({str(compound_marker)!r}).write_text(\n"
+        '    os.environ.get("EXPANDED_HOME", ""), encoding="utf-8"\n'
+        ")\n",
+        encoding="utf-8",
+    )
+    assert (
+        main(
+            [
+                "--repo",
+                str(repo),
+                "--no-git-config",
+                "--test-cmd",
+                "EXPANDED_HOME=$HOME .venv/bin/python compound.py && .venv/bin/python check_env.py",
+            ]
+        )
+        == 0
+    )
+    _stage_file(repo, "compound.py", (repo / "compound.py").read_text(encoding="utf-8"))
+    res_compound = subprocess.run(
+        [str(repo / ".githooks" / "pre-commit")],
+        cwd=repo,
+        env=_clean_env({"HOME": str(tmp_path)}),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_compound.returncode == 0, res_compound.stdout + res_compound.stderr
+    assert compound_marker.read_text(encoding="utf-8") == str(tmp_path)
 
     rendered = render_pre_commit(test_cmd=".venv/bin/python verify.py")
     assert "shell=False" in rendered
     assert "subprocess.list2cmdline" in rendered
     assert r"(?<!\S)\.venv/bin/(?:pytest|python)(?!\S)" in rendered
 
-    # Extract the real rendered _quote_for_shell block and test it under simulated os.name == 'nt'.
+    # Extract rendered _quote_for_shell and _prepare_nt_argv and test under simulated os.name=='nt'.
     py_body = rendered.split("\"$PYTHON\" - <<'PY'\n", 1)[1].rsplit("\nPY\n", 1)[0]
     fn_start = py_body.index("def _quote_for_shell(")
     fn_end = py_body.index("\n\nif TEST_CMD", fn_start)
     probe_script = tmp_path / "probe_nt_quote.py"
     probe_script.write_text(
-        "import shlex, subprocess\n"
+        "import shlex, shutil, subprocess\n"
+        "from pathlib import Path\n"
         "class _FakeOS:\n"
         "    name = 'nt'\n"
         "os = _FakeOS()\n"
+        "shutil.which = lambda cmd, path=None: r'C:\\Program Files\\nodejs\\npm.cmd' "
+        "if cmd == 'npm' else None\n"
         f"{py_body[fn_start:fn_end]}\n"
         "assert _quote_for_shell(['.venv/Scripts/python.exe']) == r'.venv\\Scripts\\python.exe'\n"
         "assert _quote_for_shell([r'C:\\Program Files\\Python310\\python.exe']) == "
-        "r'\"C:\\Program Files\\Python310\\python.exe\"'\n",
+        "r'\"C:\\Program Files\\Python310\\python.exe\"'\n"
+        "assert _prepare_nt_argv(['npm', 'test'], {'PATH': ''}) == "
+        "['cmd', '/c', r'C:\\Program Files\\nodejs\\npm.cmd', 'test']\n",
         encoding="utf-8",
     )
     nt_probe = subprocess.run(

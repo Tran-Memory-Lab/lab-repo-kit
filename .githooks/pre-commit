@@ -224,9 +224,6 @@ def _resolve_venv_runner(token: str) -> list[str]:
         if Path("uv.lock").is_file() and shutil.which("uv"):
             return ["uv", "run", "--frozen", "pytest"]
         if shutil.which("uv") and Path("pyproject.toml").is_file():
-            pyproject_text = Path("pyproject.toml").read_text(encoding="utf-8", errors="replace")
-            if "[dependency-groups]" in pyproject_text:
-                return ["uv", "run", "--group", "dev", "pytest"]
             return ["uv", "run", "pytest"]
         if shutil.which("pytest"):
             return ["pytest"]
@@ -249,22 +246,33 @@ def _quote_for_shell(argv: list[str]) -> str:
     return " ".join(shlex.quote(a) for a in argv)
 
 
+def _prepare_nt_argv(argv: list[str], env: dict[str, str]) -> list[str]:
+    if os.name != "nt" or not argv:
+        return argv
+    exe = argv[0]
+    if not Path(exe).is_file():
+        found = shutil.which(exe, path=env.get("PATH"))
+        if found:
+            exe = found
+    if exe.lower().endswith((".cmd", ".bat")):
+        return ["cmd", "/c", exe, *argv[1:]]
+    return [exe, *argv[1:]]
+
+
 if TEST_CMD and any(not rel.lower().endswith(".md") for rel in staged):
     test_env = dict(sub_env)
     cmd_rest = TEST_CMD.strip()
-    while True:
-        env_match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=(\S+)\s+(.*)$", cmd_rest)
-        if not env_match:
-            break
-        test_env[env_match.group(1)] = env_match.group(2)
-        cmd_rest = env_match.group(3).strip()
-
     has_shell_ops = any(
         op in cmd_rest for op in ("&&", "||", "|", ";", ">", "<", "$", "`", "*", "?", "(", ")")
     )
     if not has_shell_ops:
         tokens = shlex.split(cmd_rest, posix=True)
-        argv = [*_resolve_venv_runner(tokens[0]), *tokens[1:]]
+        while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+            env_key, env_val = tokens.pop(0).split("=", 1)
+            test_env[env_key] = env_val
+        if not tokens:
+            sys.exit(0)
+        argv = _prepare_nt_argv([*_resolve_venv_runner(tokens[0]), *tokens[1:]], test_env)
         test_proc = subprocess.run(
             argv,
             shell=False,
