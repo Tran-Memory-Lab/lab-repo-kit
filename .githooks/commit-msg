@@ -53,10 +53,10 @@ if [ -n "$CHECK_SCRIPT" ] && [ -f "$CHECK_SCRIPT" ]; then
             UV_CACHE_DIR=/tmp/uv-cache
             export UV_CACHE_DIR
         fi
-        if uv run --offline --no-project --with pyyaml python -c "import tomllib, yaml" >/dev/null 2>&1; then
-            exec uv run --offline --no-project --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
+        if uv run --offline --no-project --python '>=3.11' --with pyyaml python -c "import tomllib, yaml" >/dev/null 2>&1; then
+            exec uv run --offline --no-project --python '>=3.11' --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
         fi
-        exec uv run --no-project --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
+        exec uv run --no-project --python '>=3.11' --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
     fi
     exec "$PYTHON" "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
 fi

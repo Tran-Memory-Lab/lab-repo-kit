@@ -125,6 +125,7 @@ fi
 import fnmatch
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -310,8 +311,21 @@ if py_files:
 if TEST_CMD and any(not rel.lower().endswith(".md") for rel in staged):
     cmd_to_run = TEST_CMD
     if ".venv/bin/pytest" in cmd_to_run and not Path(".venv/bin/pytest").is_file():
-        fallback = "pytest" if shutil.which("pytest") else "uv run --frozen pytest"
+        if Path(".venv/Scripts/pytest.exe").is_file():
+            fallback = ".venv/Scripts/pytest.exe"
+        elif Path("uv.lock").is_file() and shutil.which("uv"):
+            fallback = "uv run --frozen pytest"
+        else:
+            fallback = "pytest" if shutil.which("pytest") else "uv run --frozen pytest"
         cmd_to_run = cmd_to_run.replace(".venv/bin/pytest", fallback)
+    if ".venv/bin/python" in cmd_to_run and not Path(".venv/bin/python").is_file():
+        if Path(".venv/Scripts/python.exe").is_file():
+            py_fallback = ".venv/Scripts/python.exe"
+        elif Path("uv.lock").is_file() and shutil.which("uv"):
+            py_fallback = "uv run --frozen python"
+        else:
+            py_fallback = shlex.quote(sys.executable)
+        cmd_to_run = cmd_to_run.replace(".venv/bin/python", py_fallback)
     test_proc = subprocess.run(
         cmd_to_run,
         shell=True,
@@ -382,10 +396,10 @@ if [ -n "$CHECK_SCRIPT" ] && [ -f "$CHECK_SCRIPT" ]; then
             UV_CACHE_DIR=/tmp/uv-cache
             export UV_CACHE_DIR
         fi
-        if uv run --offline --no-project --with pyyaml python -c "import tomllib, yaml" >/dev/null 2>&1; then
-            exec uv run --offline --no-project --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
+        if uv run --offline --no-project --python '>=3.11' --with pyyaml python -c "import tomllib, yaml" >/dev/null 2>&1; then
+            exec uv run --offline --no-project --python '>=3.11' --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
         fi
-        exec uv run --no-project --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
+        exec uv run --no-project --python '>=3.11' --with pyyaml python "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
     fi
     exec "$PYTHON" "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
 fi

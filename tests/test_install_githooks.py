@@ -394,3 +394,35 @@ def test_git_dir_env_does_not_leak_into_installer_or_test_helpers(
     assert (
         _git(sentinel, "config", "--get", "user.email").stdout.strip() == "sentinel@example.invalid"
     )
+
+
+def test_pre_commit_venv_python_fallback_runs_without_local_venv(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path, "no-venv")
+    marker = tmp_path / "ran_verify.txt"
+    (repo / "verify.py").write_text(
+        f'from pathlib import Path\nPath({str(marker)!r}).write_text("ok", encoding="utf-8")\n',
+        encoding="utf-8",
+    )
+    assert (
+        main(
+            [
+                "--repo",
+                str(repo),
+                "--no-git-config",
+                "--test-cmd",
+                ".venv/bin/python verify.py",
+            ]
+        )
+        == 0
+    )
+    _stage_file(repo, "verify.py", (repo / "verify.py").read_text(encoding="utf-8"))
+    res = subprocess.run(
+        [str(repo / ".githooks" / "pre-commit")],
+        cwd=repo,
+        env=_clean_env({"HOME": str(tmp_path)}),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert marker.read_text(encoding="utf-8") == "ok"
