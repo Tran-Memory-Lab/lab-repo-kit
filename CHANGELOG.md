@@ -14,6 +14,9 @@
   pinned kit's `src/lab_repo_kit/raw_data_guard.py`.
 - Added `.python-version` (`3.12`), `[dependency-groups] dev`, `uv.lock`, and tracked `.githooks/`
   on `lab-repo-kit` itself.
+- `lab-install-githooks`: the generated pre-commit hook runs a simple `TEST_CMD` with
+  `shell=False`, reads leading `KEY=VAL` assignments as environment, and quotes Windows `cmd.exe`
+  paths safely; `shell=True` remains only for compound commands (#7).
 
 ## v0.3.0 — 2026-10-27
 
