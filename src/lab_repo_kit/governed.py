@@ -16,6 +16,7 @@ import datetime as dt
 import hashlib
 import itertools
 import json
+import math
 import os
 import re
 import subprocess
@@ -99,6 +100,7 @@ class Finding:
     path: str
     message: str
     claim: str | None = None
+    overridable: bool = True
 
     def render(self) -> str:
         return f"{self.code} {self.path}: {self.message}"
@@ -178,6 +180,10 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _is_sha256(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
 def _rank(level: str) -> int:
     return LADDER.index(level)
 
@@ -200,24 +206,31 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _is_git_root(root: Path) -> bool:
+def _git_toplevel(root: Path) -> Path | None:
+    """The work tree containing `root` (which may be a subdirectory), or None outside git."""
     proc = _git(root, "rev-parse", "--show-toplevel")
-    if proc.returncode != 0:
-        return False
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
     try:
-        return Path(proc.stdout.strip()).resolve() == root.resolve()
+        return Path(proc.stdout.strip()).resolve()
     except OSError:
-        return False
+        return None
+
+
+def _ident(value: Any) -> str:
+    return str(value).strip().casefold()
 
 
 def _inside(base: Path, rel: Any) -> Path | None:
     """Resolve a bundle-relative path; None unless it is relative, has no `..`, and stays inside."""
-    if not _nonempty_str(rel) or Path(rel).is_absolute() or ".." in Path(rel).parts:
+    if not _nonempty_str(rel) or "\x00" in rel:
         return None
-    target = (base / rel).resolve()
+    if Path(rel).is_absolute() or ".." in Path(rel).parts:
+        return None
     try:
+        target = (base / rel).resolve()
         target.relative_to(base.resolve())
-    except ValueError:
+    except (OSError, ValueError, RuntimeError):
         return None
     return target
 
@@ -234,17 +247,54 @@ def _bool_cell(value: str) -> bool | None:
 def _read_csv(path: Path, required: tuple[str, ...]) -> tuple[list[dict[str, str]], str | None]:
     try:
         with path.open(newline="", encoding="utf-8") as fh:
-            reader = csv.DictReader(fh)
+            reader = csv.DictReader(fh, restkey="\x00extra")
             columns = [c.strip() for c in (reader.fieldnames or [])]
-            rows = [
-                {(k or "").strip(): (v or "").strip() for k, v in row.items()} for row in reader
-            ]
+            raw = list(reader)
     except (OSError, UnicodeDecodeError, csv.Error) as exc:
         return [], f"unreadable CSV ({exc})"
     missing = [c for c in required if c not in columns]
     if missing:
         return [], f"missing columns {missing}"
+    rows = []
+    for i, row in enumerate(raw, start=2):
+        if "\x00extra" in row:
+            return [], f"line {i} has more fields than the header"
+        rows.append({(k or "").strip(): (v or "").strip() for k, v in row.items()})
     return rows, None
+
+
+def _finite(value: str) -> float | None:
+    try:
+        x = float(value)
+    except ValueError:
+        return None
+    return x if math.isfinite(x) else None
+
+
+def _cell_problem(rows: list[dict[str, str]], kind: str) -> str | None:
+    """First invalid cell in a ledger or seed panel, or None (GOV-009)."""
+    for i, r in enumerate(rows, start=2):
+        if _bool_cell(r["supports"]) is None:
+            return f"line {i}: `supports` must be true or false, got `{r['supports']}`"
+        if kind == "ledger":
+            if r["status"].lower() not in ("ok", "failed"):
+                return f"line {i}: `status` must be ok or failed, got `{r['status']}`"
+            if r["status"].lower() == "ok":
+                for col in ("estimate", "ci_low", "ci_high"):
+                    if _finite(r[col]) is None:
+                        return f"line {i}: `{col}` must be a finite number, got `{r[col]}`"
+                if _finite(r["ci_low"]) > _finite(r["ci_high"]):
+                    return f"line {i}: `ci_low` exceeds `ci_high`"
+        elif _finite(r["estimate"]) is None:
+            return f"line {i}: `estimate` must be a finite number, got `{r['estimate']}`"
+    return None
+
+
+def _read_table(path: Path, kind: str) -> tuple[list[dict[str, str]], str | None]:
+    rows, err = _read_csv(path, LEDGER_COLUMNS if kind == "ledger" else PANEL_COLUMNS)
+    if err is None:
+        err = _cell_problem(rows, kind)
+    return ([], err) if err else (rows, None)
 
 
 # ---------------------------------------------------------------------------
@@ -293,6 +343,9 @@ def _schema_analysis_facts(d: dict[str, Any], *, settled: bool = True) -> list[s
             errs.append("`forks.unsettled` must be a mapping (may be empty)")
         else:
             for name, levels in unsettled.items():
+                if not _nonempty_str(name):
+                    errs.append("`forks.unsettled` names must be non-empty strings")
+                    continue
                 if not (
                     isinstance(levels, list)
                     and len(levels) >= 2
@@ -300,12 +353,14 @@ def _schema_analysis_facts(d: dict[str, Any], *, settled: bool = True) -> list[s
                     and len(set(levels)) == len(levels)
                 ):
                     errs.append(f"`forks.unsettled.{name}` must list >= 2 distinct string levels")
+    seeds = d.get("seeds")
     if not isinstance(d.get("stochastic"), bool):
         errs.append("`stochastic` must be true or false")
-    elif d["stochastic"]:
-        seeds = d.get("seeds")
+    elif d["stochastic"] and not isinstance(seeds, dict):
+        errs.append("`seeds` is required when `stochastic` is true")
+    if seeds is not None:
         if not isinstance(seeds, dict):
-            errs.append("`seeds` is required when `stochastic` is true")
+            errs.append("`seeds` must be a mapping")
         else:
             for key in ("base_seed", "panel_k"):
                 if not _is_int(seeds.get(key)):
@@ -430,11 +485,9 @@ def _schema_bundle(card: Card) -> list[str]:
         "seed": (_is_int, "an integer"),
         "lockfile": (
             lambda v: (
-                isinstance(v, dict)
-                and _nonempty_str(v.get("path"))
-                and isinstance(v.get("sha256"), str)
+                isinstance(v, dict) and _nonempty_str(v.get("path")) and _is_sha256(v.get("sha256"))
             ),
-            "{path, sha256}",
+            "{path, sha256} with a 64-hex sha256",
         ),
         "session_info": (_nonempty_str, "a path"),
         "logs": (
@@ -448,15 +501,19 @@ def _schema_bundle(card: Card) -> list[str]:
                 and all(
                     isinstance(o, dict)
                     and _nonempty_str(o.get("path"))
-                    and isinstance(o.get("sha256"), str)
+                    and _is_sha256(o.get("sha256"))
                     for o in v
                 )
             ),
-            "a list of {path, sha256}",
+            "a list of {path, sha256} with 64-hex sha256 values",
         ),
         "failed_branches": (
             lambda v: (
-                isinstance(v, list) and all(isinstance(b, dict) and "spec_id" in b for b in v)
+                isinstance(v, list)
+                and all(
+                    isinstance(b, dict) and "spec_id" in b and _nonempty_str(b.get("error"))
+                    for b in v
+                )
             ),
             "a list of {spec_id, error}",
         ),
@@ -471,7 +528,10 @@ def _schema_bundle(card: Card) -> list[str]:
         "ladder_evidence": (
             lambda v: (
                 isinstance(v, dict)
-                and all(k in LADDER[1:] and isinstance(p, list) for k, p in v.items())
+                and all(
+                    k in LADDER[1:] and isinstance(p, list) and all(_nonempty_str(x) for x in p)
+                    for k, p in v.items()
+                )
             ),
             "a mapping L1..L5 -> list of paths",
         ),
@@ -554,14 +614,16 @@ class _Ctx:
     commitment: Card | None
     bundles: list[Card]
     facts: dict[str, Any]
-    git: bool
+    git: Path | None
 
     @property
     def cid(self) -> str:
         return self.claim.data["id"]
 
-    def f(self, code: str, message: str, path: str | None = None) -> Finding:
-        return Finding(code, path or self.claim.rel, message, self.cid)
+    def f(
+        self, code: str, message: str, path: str | None = None, *, overridable: bool = True
+    ) -> Finding:
+        return Finding(code, path or self.claim.rel, message, self.cid, overridable)
 
 
 def _ledger_rows(bundle: Card) -> list[dict[str, str]]:
@@ -571,7 +633,7 @@ def _ledger_rows(bundle: Card) -> list[dict[str, str]]:
     path = _inside(bundle.path.parent, rel)
     if path is None or not path.is_file():
         return []
-    rows, err = _read_csv(path, LEDGER_COLUMNS)
+    rows, err = _read_table(path, "ledger")
     return [] if err else rows
 
 
@@ -582,7 +644,7 @@ def _panel_rows(bundle: Card) -> list[dict[str, str]] | None:
     path = _inside(bundle.path.parent, panel.get("file"))
     if path is None or not path.is_file():
         return None
-    rows, err = _read_csv(path, PANEL_COLUMNS)
+    rows, err = _read_table(path, "panel")
     return None if err else rows
 
 
@@ -591,15 +653,25 @@ def _gov002(ctx: _Ctx, report: Report) -> list[Finding]:
     d = ctx.claim.data
     if d["provenance"] == "prospective":
         if d.get("commitment") is None:
-            out.append(ctx.f("GOV-002", "a prospective claim must name its commitment card"))
+            out.append(
+                ctx.f(
+                    "GOV-002",
+                    "a prospective claim must name its commitment card",
+                    overridable=False,
+                )
+            )
         elif d["commitment"] not in report.commitments:
-            out.append(ctx.f("GOV-002", f"commitment `{d['commitment']}` does not exist"))
+            out.append(
+                ctx.f(
+                    "GOV-002", f"commitment `{d['commitment']}` does not exist", overridable=False
+                )
+            )
     elif d.get("commitment") is not None:
         out.append(ctx.f("GOV-002", "a post-hoc claim must have `commitment: null`"))
     for run_id in d["bundles"]:
         bundle = report.bundles.get(run_id)
         if bundle is None:
-            out.append(ctx.f("GOV-002", f"bundle `{run_id}` does not exist"))
+            out.append(ctx.f("GOV-002", f"bundle `{run_id}` does not exist", overridable=False))
         elif bundle.data.get("commitment") != d.get("commitment"):
             out.append(
                 ctx.f(
@@ -634,13 +706,11 @@ def _gov003(ctx: _Ctx, report: Report) -> list[Finding]:
                     "GOV-003", f"bundle `{bundle.path.parent.name}` seal differs from the claim's"
                 )
             )
-    if not ctx.git:
-        report.notes.append(
-            f"{ctx.cid}: no git history at the repository root; seal checked by hash only"
-        )
+    if ctx.git is None:
+        report.notes.append(f"{ctx.cid}: not inside a git work tree; seal checked by hash only")
         return out
-    rel = ctx.commitment.rel
-    added = _git(ctx.root, "log", "--diff-filter=A", "--format=%H", "--", rel)
+    rel = ctx.commitment.path.resolve().relative_to(ctx.git).as_posix()
+    added = _git(ctx.git, "log", "--diff-filter=A", "--format=%H", "--", rel)
     adding = added.stdout.split() if added.returncode == 0 else []
     if seal["commit"] not in adding:
         out.append(
@@ -650,7 +720,7 @@ def _gov003(ctx: _Ctx, report: Report) -> list[Finding]:
         )
     else:
         shown = subprocess.run(
-            ["git", "-C", str(ctx.root), "show", f"{seal['commit']}:{rel}"],
+            ["git", "-C", str(ctx.git), "show", f"{seal['commit']}:{rel}"],
             env=_git_env(),
             capture_output=True,
             check=False,
@@ -662,7 +732,7 @@ def _gov003(ctx: _Ctx, report: Report) -> list[Finding]:
         code = bundle.data.get("code_commit")
         if not (isinstance(code, str) and SHA40_RE.match(code)):
             continue  # GOV-009 reports a malformed code_commit
-        anc = _git(ctx.root, "merge-base", "--is-ancestor", seal["commit"], code)
+        anc = _git(ctx.git, "merge-base", "--is-ancestor", seal["commit"], code)
         if anc.returncode != 0:
             out.append(
                 ctx.f(
@@ -696,7 +766,7 @@ def _gov005(ctx: _Ctx, report: Report) -> list[Finding]:
         for lvl, paths in (bundle.data.get("ladder_evidence") or {}).items():
             for p in paths:
                 target = _inside(bundle.path.parent, p)
-                if target is None or not target.exists():
+                if target is None or not target.is_file():
                     out.append(ctx.f("GOV-005", f"{lvl} evidence `{p}` is missing", bundle.rel))
     for k in range(1, level + 1):
         name = LADDER[k]
@@ -721,7 +791,7 @@ def _broken_ledger(bundle: Card) -> bool:
     if not rel:
         return False
     path = _inside(bundle.path.parent, rel)
-    return path is None or not path.is_file() or _read_csv(path, LEDGER_COLUMNS)[1] is not None
+    return path is None or not path.is_file() or _read_table(path, "ledger")[1] is not None
 
 
 def _gov006(ctx: _Ctx, report: Report) -> list[Finding]:
@@ -730,14 +800,14 @@ def _gov006(ctx: _Ctx, report: Report) -> list[Finding]:
         return []
     needed = {tuple(combo) for combo in itertools.product(*forks.values())}
     if any(_broken_ledger(b) for b in ctx.bundles):
-        return []  # GOV-009 reports a missing or malformed ledger
+        return []  # GOV-009 reports it, and that finding cannot be overridden
     for bundle in ctx.bundles:
         rel = bundle.data.get("specification_ledger")
         path = _inside(bundle.path.parent, rel) if rel else None
         if path is None or not path.is_file():
             continue
         rows, err = _read_csv(path, LEDGER_COLUMNS + tuple(forks))
-        if err:
+        if err or _cell_problem(rows, "ledger"):
             continue
         seen = {tuple(row[f] for f in forks) for row in rows}
         if needed <= seen:
@@ -756,7 +826,16 @@ def _gov007(ctx: _Ctx, report: Report) -> list[Finding]:
     rows = [r for b in ctx.bundles for r in _ledger_rows(b)]
     ok = [r for r in rows if r["status"].lower() == "ok"]
     forks = _unsettled(ctx)
-    if d["state"] == "accepted" and ctx.commitment is not None and rows:
+    broken = any(_broken_ledger(b) for b in ctx.bundles)  # GOV-009 owns it; not overridable
+    if d["state"] == "accepted" and ctx.commitment is not None and forks and not ok and not broken:
+        out.append(
+            ctx.f(
+                "GOV-007",
+                "accepted needs admissible specifications over the unsettled forks; "
+                "no bundle has usable ledger rows",
+            )
+        )
+    elif d["state"] == "accepted" and ctx.commitment is not None and rows:
         threshold = ctx.commitment.data["majority_threshold"]
         support = [r for r in ok if _bool_cell(r["supports"])]
         share = len(support) / len(ok) if ok else 0.0
@@ -769,11 +848,10 @@ def _gov007(ctx: _Ctx, report: Report) -> list[Finding]:
                 )
             )
         direction = ctx.facts["direction"]
-        try:
-            lows = [float(r["ci_low"]) for r in ok]
-            highs = [float(r["ci_high"]) for r in ok]
-        except ValueError:
-            lows, highs = [], []
+        lows = [_finite(r["ci_low"]) for r in ok]
+        highs = [_finite(r["ci_high"]) for r in ok]
+        lows = [x for x in lows if x is not None]
+        highs = [x for x in highs if x is not None]
         reversed_ = (
             any(h < 0 for h in highs)
             if direction == "positive"
@@ -818,33 +896,36 @@ def _sign(value: str) -> int | None:
 
 def _gov008(ctx: _Ctx, report: Report) -> list[Finding]:
     facts, d, out = ctx.facts, ctx.claim.data, []
-    if not facts.get("stochastic"):
-        return []
     seeds = facts.get("seeds") or {}
+    if "resampling_draws" in seeds and seeds["resampling_draws"] < MIN_RESAMPLING_DRAWS:
+        out.append(
+            ctx.f(
+                "GOV-008",
+                f"`seeds.resampling_draws` {seeds['resampling_draws']} is below "
+                f"{MIN_RESAMPLING_DRAWS}",
+            )
+        )
+    if "base_seed" in seeds:
+        for bundle in ctx.bundles:
+            if bundle.data.get("seed") != seeds["base_seed"]:
+                out.append(
+                    ctx.f(
+                        "GOV-008",
+                        f"bundle seed {bundle.data.get('seed')} differs from the declared base "
+                        f"seed {seeds['base_seed']}",
+                        bundle.rel,
+                    )
+                )
+    if not facts.get("stochastic"):
+        return out
     if seeds.get("panel_k", 0) < MIN_PANEL_K:
         out.append(
             ctx.f(
                 "GOV-008", f"declared `seeds.panel_k` {seeds.get('panel_k')} is below {MIN_PANEL_K}"
             )
         )
-    if "resampling_draws" in seeds and seeds["resampling_draws"] < MIN_RESAMPLING_DRAWS:
-        out.append(
-            ctx.f(
-                "GOV-008",
-                f"`seeds.resampling_draws` {seeds['resampling_draws']} is below {MIN_RESAMPLING_DRAWS}",
-            )
-        )
     panels = []
     for bundle in ctx.bundles:
-        if bundle.data.get("seed") != seeds.get("base_seed"):
-            out.append(
-                ctx.f(
-                    "GOV-008",
-                    f"bundle seed {bundle.data.get('seed')} differs from the declared base seed "
-                    f"{seeds.get('base_seed')}",
-                    bundle.rel,
-                )
-            )
         panel = bundle.data.get("seed_panel")
         if isinstance(panel, dict):
             rows = _panel_rows(bundle)
@@ -881,23 +962,26 @@ def _gov008(ctx: _Ctx, report: Report) -> list[Finding]:
 def _bundle_gov009(root: Path, bundle: Card) -> list[Finding]:
     d, base, out = bundle.data, bundle.path.parent, []
 
-    def f(msg: str) -> None:
-        out.append(Finding("GOV-009", bundle.rel, msg))
+    def f(msg: str, *, overridable: bool = True) -> None:
+        out.append(Finding("GOV-009", bundle.rel, msg, overridable=overridable))
 
     missing = [k for k in BUNDLE_REQUIRED_KEYS if k not in d]
     if missing:
         f(f"missing required manifest keys {missing}")
     code = d.get("code_commit")
     if "code_commit" in d and not (isinstance(code, str) and SHA40_RE.match(code)):
-        f("`code_commit` must be a 40-hex commit SHA")
+        f("`code_commit` must be a 40-hex commit SHA", overridable=False)
 
-    def need(rel: Any, what: str) -> Path | None:
+    def need(rel: Any, what: str, *, overridable: bool = True) -> Path | None:
         target = _inside(base, rel)
         if target is None:
-            f(f"{what} path `{rel}` must be relative and stay inside the bundle")
+            f(
+                f"{what} path `{rel}` must be relative and stay inside the bundle",
+                overridable=overridable,
+            )
             return None
         if not target.is_file():
-            f(f"{what} `{rel}` is missing")
+            f(f"{what} `{rel}` is missing", overridable=overridable)
             return None
         return target
 
@@ -926,23 +1010,26 @@ def _bundle_gov009(root: Path, bundle: Card) -> list[Finding]:
                 f(f"output `{item['path']}` hash does not match the manifest")
     ledger_rel = d.get("specification_ledger")
     if ledger_rel:
-        target = need(ledger_rel, "specification_ledger")
+        target = need(ledger_rel, "specification_ledger", overridable=False)
         if target is not None:
-            rows, err = _read_csv(target, LEDGER_COLUMNS)
+            rows, err = _read_table(target, "ledger")
             if err:
-                f(f"specification ledger: {err}")
+                f(f"specification ledger: {err}", overridable=False)
             else:
                 failed = {str(b.get("spec_id")) for b in d.get("failed_branches") or []}
                 for row in rows:
                     if row["status"].lower() == "failed" and row["spec_id"] not in failed:
-                        f(f"failed specification `{row['spec_id']}` has no `failed_branches` entry")
+                        f(
+                            f"failed specification `{row['spec_id']}` has no `failed_branches` entry",
+                            overridable=False,
+                        )
     panel = d.get("seed_panel")
     if isinstance(panel, dict):
-        target = need(panel["file"], "seed_panel")
+        target = need(panel["file"], "seed_panel", overridable=False)
         if target is not None:
-            _, err = _read_csv(target, PANEL_COLUMNS)
+            _, err = _read_table(target, "panel")
             if err:
-                f(f"seed panel: {err}")
+                f(f"seed panel: {err}", overridable=False)
     for lq in check_ga17_bundles(base, repo_root=root):
         f(f"[{lq.code}] {lq.message}")
     return out
@@ -957,7 +1044,7 @@ def _gov010(ctx: _Ctx, report: Report) -> list[Finding]:
         if reviewer is None:
             out.append(ctx.f("GOV-010", f"state `{state}` needs an independent `reviewer`"))
         else:
-            if reviewer["agent"] == analyst["agent"]:
+            if _ident(reviewer["agent"]) == _ident(analyst["agent"]):
                 out.append(
                     ctx.f("GOV-010", "the reviewer is the analyst; review must be independent")
                 )
@@ -986,8 +1073,10 @@ def _gov010(ctx: _Ctx, report: Report) -> list[Finding]:
         )
     if state in PROMOTED:
         approval = d.get("approval") or {}
-        agents = {analyst["agent"], (reviewer or {}).get("agent")}
-        if not _nonempty_str(approval.get("by")) or approval["by"] in agents:
+        agents = {_ident(analyst["agent"])}
+        if reviewer is not None:
+            agents.add(_ident(reviewer["agent"]))
+        if not _nonempty_str(approval.get("by")) or _ident(approval["by"]) in agents:
             out.append(
                 ctx.f(
                     "GOV-010",
@@ -1022,13 +1111,15 @@ def _valid_override(o: dict[str, Any], agents: set[str]) -> bool:
             _nonempty_str(o.get(k)) or (k == "on" and _is_date(o.get(k)))
             for k in ("by", "on", "reason")
         )
-        and o["by"] not in agents
+        and _ident(o["by"]) not in agents
     )
 
 
 def _overrides(claim: Card) -> set[str]:
     d = claim.data
-    agents = {d["analyst"]["agent"], (d.get("reviewer") or {}).get("agent")}
+    agents = {_ident(d["analyst"]["agent"])}
+    if d.get("reviewer"):
+        agents.add(_ident(d["reviewer"]["agent"]))
     return {
         o["rule"]
         for o in d.get("overrides", [])
@@ -1041,7 +1132,7 @@ def check_repo(root: Path) -> Report:
     root = Path(root)
     report = Report()
     _load(root, report)
-    git = _is_git_root(root)
+    git = _git_toplevel(root)
     citing: dict[str, list[Card]] = {}
     for claim in report.claims.values():
         if not claim.valid:
@@ -1059,16 +1150,17 @@ def check_repo(root: Path) -> Report:
         ctx = _Ctx(root, claim, commitment, bundles, facts, git)
         suppress = _overrides(claim)
         for rule in CLAIM_RULES:
-            if rule in (_gov005, _gov006, _gov007, _gov008) and not facts:
+            if rule in (_gov006, _gov007, _gov008) and not facts:
                 continue
             for finding in rule(ctx, report):
-                (report.overridden if finding.code in suppress else report.findings).append(finding)
+                waived = finding.overridable and finding.code in suppress
+                (report.overridden if waived else report.findings).append(finding)
     for run_id, bundle in report.bundles.items():
         if not bundle.valid:
             continue
         cites = [c for c in citing.get(run_id, []) if c.valid]
         for finding in _bundle_gov009(root, bundle):
-            if cites and all(finding.code in _overrides(c) for c in cites):
+            if finding.overridable and cites and all(finding.code in _overrides(c) for c in cites):
                 report.overridden.append(finding)
             else:
                 report.findings.append(finding)
@@ -1140,7 +1232,12 @@ def check_parity(root: Path, sources: list[Path]) -> list[Finding]:
                 text = line[: first.start()].strip() if first else ""
                 if not text:
                     text = next(
-                        (ln.strip() for ln in reversed(lines[: lineno - 1]) if ln.strip()), ""
+                        (
+                            ln.strip()
+                            for ln in reversed(lines[: lineno - 1])
+                            if ln.strip() and MARKER_RE.sub("", ln).strip()
+                        ),
+                        "",
                     )
                 where = f"{rel}:{lineno}"
                 card = report.claims.get(cid)
@@ -1202,7 +1299,9 @@ def _state_rows(report: Report) -> list[dict[str, str]]:
     rows = []
     for cid, card in sorted(report.claims.items()):
         d = card.data
-        part = d.get("support_partition") or {}
+        part = d.get("support_partition")
+        conds = d.get("conditions")
+        conditions = "; ".join(str(c) for c in conds) if isinstance(conds, list) and conds else "-"
         rows.append(
             {
                 "claim": cid,
@@ -1210,8 +1309,8 @@ def _state_rows(report: Report) -> list[dict[str, str]]:
                 "state": str(d.get("state", "?")),
                 "ladder": str(d.get("ladder_level", "?")),
                 "language": str(d.get("allowed_language", "?")),
-                "conditions": "; ".join(d.get("conditions") or []) or "-",
-                "partition": str(part.get("axis")) if part else "-",
+                "conditions": conditions,
+                "partition": str(part.get("axis")) if isinstance(part, dict) else "-",
                 "findings": ", ".join(sorted(set(open_by_claim.get(cid, [])))) or "none",
             }
         )
@@ -1346,6 +1445,10 @@ def main(argv: list[str] | None = None) -> int:
             )
         return 0
     if args.cmd == "hash":
+        missing = [str(p) for p in args.files if not Path(p).is_file()]
+        if missing:
+            print(f"lab-governed: no such file: {', '.join(missing)}", file=sys.stderr)
+            return 2
         for path in args.files:
             print(f"{file_sha256(path)}  {path}")
         return 0

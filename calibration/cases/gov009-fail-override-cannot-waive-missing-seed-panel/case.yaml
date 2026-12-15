@@ -1,0 +1,17 @@
+rule: GOV-009
+expect: fail
+description: The seed-panel file is missing; a GOV-009 override must not waive it, since GOV-008 depends
+  on it.
+base: prospective
+delete:
+- governance/bundles/run-01/seed_panel.csv
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

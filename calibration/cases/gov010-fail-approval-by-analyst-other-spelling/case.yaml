@@ -1,0 +1,14 @@
+rule: GOV-010
+expect: fail
+description: Approval names the analyst agent with different case and a trailing space.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

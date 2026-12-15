@@ -28,6 +28,7 @@ base: prospective          # optional: a directory under bases/
 command: check             # check (default) | parity
 sources: [paper/main.tex]  # parity only: source files, relative to the repo root
 delete: [governance/claims/TOY-C02.md]   # optional: paths removed from the base tree
+subdir: analysis           # optional: put the repo in this subdirectory of the git work tree
 commits:                   # optional: omit for a repository without git
   - message: seal commitment
     paths: [governance/commitments/TOY-A1.md]

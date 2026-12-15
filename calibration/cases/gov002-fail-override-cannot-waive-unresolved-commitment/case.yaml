@@ -1,0 +1,15 @@
+rule: GOV-002
+expect: fail
+description: Claim and bundle name a commitment that does not exist; a GOV-002 override must not clear
+  the claim.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

@@ -1,0 +1,15 @@
+rule: GOV-007
+expect: fail
+description: Accepted at L1 with unsettled forks and no specification ledger, so no admissible specification
+  supports it.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

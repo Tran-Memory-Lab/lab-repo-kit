@@ -114,9 +114,10 @@ def build_case(case_dir: Path, dest: Path) -> dict:
     renderer = _Renderer(tree)
     dest.mkdir(parents=True)
     written: set[str] = set()
+    prefix = spec.get("subdir") or ""  # the analysis repo inside a larger git work tree
 
     def write(rel: str, data: bytes) -> None:
-        target = dest / rel
+        target = dest / prefix / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
 
@@ -129,7 +130,7 @@ def build_case(case_dir: Path, dest: Path) -> dict:
                 write(rel, renderer.render(rel))
                 written.add(rel)
             if batch:
-                _git(dest, "add", "--", *batch)
+                _git(dest, "add", "--", *(f"{prefix}/{r}" if prefix else r for r in batch))
             _git(dest, "commit", "-q", "--allow-empty", "-m", step["message"])
             renderer.commits.append(_git(dest, "rev-parse", "HEAD"))
     for rel in tree:
@@ -144,6 +145,7 @@ def build_case(case_dir: Path, dest: Path) -> dict:
 
 
 def _run(spec: dict, repo: Path) -> tuple[int, list[str]]:
+    repo = repo / (spec.get("subdir") or "")
     if spec.get("command", "check") == "parity":
         sources = [repo / s for s in spec.get("sources", [])]
         findings = governed.check_parity(repo, sources)

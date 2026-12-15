@@ -1,0 +1,16 @@
+rule: GOV-003
+expect: fail
+description: In a subdirectory of the git work tree, the seal names the code commit, not the commit that
+  added the card.
+base: prospective
+subdir: analysis
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .
