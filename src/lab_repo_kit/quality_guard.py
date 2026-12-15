@@ -971,7 +971,7 @@ def _r_split_args(tokens: Sequence[RToken]) -> list[list[RToken]]:
 
 
 def _r_leaf_name(ident: str) -> str:
-    return ident.split("::")[-1]
+    return ident.rsplit(":", 1)[-1]
 
 
 def _r_is_assertion_call(ident: str, prefixes: Sequence[str]) -> bool:
@@ -1090,6 +1090,8 @@ def _r_consume_stmt(tokens: Sequence[RToken], start: int) -> tuple[list[RToken],
                 depth -= 1
             elif t.value == ";" and depth == 0:
                 i += 1
+                break
+            elif t.value == "," and depth == 0:
                 break
         if depth == 0 and i + 1 < n:
             nxt = tokens[i + 1]

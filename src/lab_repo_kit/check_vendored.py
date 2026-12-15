@@ -4,9 +4,9 @@ Reads .lab-repo-kit/VERSION in the consuming repository and checks, against a ch
 of the kit at that tag:
 
 - vendored policy files match the kit's policy/*.md, with none missing, modified, or surplus;
-- if ``.githooks/raw_data_guard.py`` exists, its contents (after stripping an optional
-  leading ``#!/usr/bin/env python3\\n`` shebang) match the kit's
-  ``src/lab_repo_kit/raw_data_guard.py``;
+- if ``.githooks/raw_data_guard.py`` or ``.githooks/quality_guard.py`` exists, its
+  contents (after stripping an optional leading ``#!/usr/bin/env python3\\n`` shebang)
+  match the kit's ``src/lab_repo_kit/raw_data_guard.py`` or ``quality_guard.py``;
 - every kit reference in .pre-commit-config.yaml and .github/workflows/*.yml(.yaml)
   (hook rev, ``uses:`` tag, pip-install tag, ``kit-ref``, ``KIT_REF``) equals ``v`` plus
   the vendored VERSION.

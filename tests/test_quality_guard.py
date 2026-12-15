@@ -842,3 +842,56 @@ def test_pr_freeze_rename_out_diverged_base_tol_count_and_placeholder_approval(
         assert "renamed out of test discovery" in out
         assert "[LQ-DIFF-004]" in out
         assert "(1e-06 -> 0.0001)" in out
+
+
+def test_ruff_preset_excludes_installed_githooks_and_vendored_dirs(tmp_path: Path) -> None:
+    ruff_bin = shutil.which("ruff") or str(Path(sys.executable).with_name("ruff"))
+    assert Path(ruff_bin).is_file(), "ruff must be installed in dev env"
+
+    from lab_repo_kit.install_githooks import install_githooks
+
+    _write(tmp_path, "src/app.py", "def compute(x: int) -> int:\n    return x + 1\n")
+    _write(
+        tmp_path,
+        "third_party/upstream_pkg/mod.py",
+        "def legacy():\n    print('upstream print must not fail consumer lint')\n",
+    )
+    install_githooks(tmp_path, with_quality_guard=True, configure_git=False)
+    assert (tmp_path / ".githooks" / "raw_data_guard.py").is_file()
+    assert (tmp_path / ".githooks" / "quality_guard.py").is_file()
+
+    proc = subprocess.run(
+        [
+            ruff_bin,
+            "check",
+            "--no-cache",
+            "--config",
+            str(RUFF_PRESET),
+            "--extend-exclude",
+            "_lab-repo-kit",
+            "--",
+            ".",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_r_single_line_lambda_before_assertion_and_triple_colon(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(
+        tmp_path,
+        "tests/testthat/test-inline-lambda.R",
+        'test_that("inline lambda arg does not swallow sibling assertion", {\n'
+        "  with_mocked_bindings(foo = \\(x) x + 1, expect_equal(bar(), 2))\n"
+        "})\n\n"
+        'test_that("triple colon assertion is recognized", {\n'
+        "  testthat:::expect_true(TRUE)\n"
+        "})\n",
+    )
+    rc, out = _run_guard(tmp_path, capsys=capsys)
+    assert rc == 0, out
