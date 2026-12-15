@@ -1,0 +1,5 @@
+rule: GOV-007
+expect: fail
+description: A post-hoc claim accepted under a GOV-004 override; every specification reverses the positive
+  direction.
+base: post_hoc

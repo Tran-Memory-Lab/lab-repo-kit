@@ -130,11 +130,13 @@ switches off another. A bundle finding is suppressed only when every claim citin
 overrides the rule.
 
 - **GOV-001 Card schema (GA-018, GA-031).** Every card has the required fields with the types and
-  values above, and its file stem equals `id`. Every manifest is a JSON object with a known
+  values above, and its file stem equals `id`; a card that repeats a key fails (a reader and the
+  checker must see the same value). Every manifest is a JSON object with a known
   `schema` and a `run_id` equal to its directory name, and each key it has carries the type above
   (a missing manifest key is GOV-009). Conditional requirements that a later rule names (the seal,
   the reviewer, the approval, a prospective claim's commitment) belong to that rule. A repository
-  without `governance/claims/` fails. When a claim, its commitment, or one of its bundles fails
+  without `governance/claims/` fails; an empty `governance/claims/` passes, with nothing to check.
+  When a claim, its commitment, or one of its bundles fails
   this rule, the later rules are not run for that claim.
 - **GOV-002 Links (GA-014).** Claim IDs are unique. A prospective claim names a commitment that
   exists; a post-hoc claim has `commitment: null`. Every listed bundle exists, and each bundle's
@@ -159,7 +161,8 @@ overrides the rule.
   and then `accepted` cannot be checked against a ledger and passes this rule; with unsettled
   forks and no admissible row in a usable ledger, `accepted` fails):
   `accepted` requires that the share of admissible rows with `supports == true` is at least
-  `majority_threshold`, and that no admissible row reverses the declared direction (`positive`:
+  `majority_threshold` (a post-hoc claim, which declares no threshold and is `accepted` only under
+  a GOV-004 override, needs a strict majority), and that no admissible row reverses the declared direction (`positive`:
   `ci_high < 0`; `negative`: `ci_low > 0`; `nonzero`: one admissible row has `ci_low > 0` and another has `ci_high < 0`, so the specifications disagree on the sign).
   For any state, when some unsettled fork has one level where every admissible row supports and
   another where none does (levels with no admissible rows count as neither), the claim records
@@ -177,7 +180,8 @@ overrides the rule.
   `outputs` files exist; `lockfile.sha256` and each output `sha256` match the file bytes; each
   failed ledger row has a `failed_branches` entry; the `LQ-GA17-001..003` checks pass.
 - **GOV-010 Approval and independence (GA-004, GA-021, GA-034).** Unless `unreviewed`, the claim
-  has a `reviewer` whose `agent` differs from the analyst's; when the families match,
+  has a `reviewer` whose `agent` differs from the analyst's; when the families match (agent and
+  family names compare without regard to case or surrounding spaces),
   `same_family_reason` is non-empty. The last `history` entry's `state` equals `state`, and its
   `by` is `reviewer` or `human` (the analyst never sets a state other than `unreviewed`).
   `accepted` and `qualified` need an `approval` with non-empty `by` (neither the analyst's nor the
@@ -217,3 +221,5 @@ reviewer and the human reading the report catch the rest.
   commit.
 - `lab-governed hash <file>...`: print SHA-256 of each file, for bundle manifests.
 - `lab-governed index --repo NAME=PATH ... [--out FILE]`: write the vault claim index (GA-036).
+  A path that is not a directory is a usage error (exit 2) and writes nothing. A bundle's findings
+  are listed against every claim that cites it; repository-level findings get their own line.

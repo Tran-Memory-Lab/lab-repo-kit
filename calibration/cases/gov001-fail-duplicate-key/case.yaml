@@ -1,0 +1,4 @@
+rule: GOV-001
+expect: fail
+description: The claim card states `state` twice; a reader and the checker could see different values.
+base: post_hoc

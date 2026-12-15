@@ -56,3 +56,44 @@ def test_parity_reads_wording_past_stacked_markers(repo: Path) -> None:
     )
     lines = {f.path for f in governed.check_parity(repo, [talk])}
     assert lines == {"talk.md:2", "talk.md:3"}
+
+
+def test_seal_prints_adding_commit_and_normalized_hash(
+    repo: Path, capsys: pytest.CaptureFixture
+) -> None:
+    card = repo / "governance/commitments/TOY-A1.md"
+    assert governed.main(["seal", str(card)]) == 0
+    out = capsys.readouterr().out
+    claim = governed.read_frontmatter(repo / "governance/claims/TOY-C01.md")
+    assert claim["seal"]["commit"] in out
+    assert claim["seal"]["sha256"] in out
+
+
+def test_state_and_index_attribute_bundle_findings_to_citing_claim(
+    repo: Path, capsys: pytest.CaptureFixture
+) -> None:
+    (repo / "governance/bundles/run-01/results.csv").write_text("tampered\n", encoding="utf-8")
+    rows = {r["claim"]: r for r in governed._state_rows(governed.check_repo(repo))}
+    assert rows["TOY-C01"]["findings"] == "GOV-009"
+    index = governed.render_index([("TOY", repo)])
+    assert "| TOY-C01 | accepted |" in index
+    assert index.rstrip().endswith("| GOV-009 |")
+
+
+def test_index_of_clean_repo_lists_claim_without_findings(repo: Path) -> None:
+    index = governed.render_index([("TOY", repo)])
+    assert "## TOY" in index
+    assert "| TOY-C01 | accepted | prospective | L3 | validated-internal | - | none |" in index
+
+
+def test_index_rejects_missing_repository(tmp_path: Path) -> None:
+    out = tmp_path / "index.md"
+    rc = governed.main(["index", "--repo", f"X={tmp_path / 'typo'}", "--out", str(out)])
+    assert rc == 2
+    assert not out.exists()
+
+
+def test_index_shows_repository_level_findings(tmp_path: Path) -> None:
+    (tmp_path / "empty").mkdir()
+    index = governed.render_index([("E", tmp_path / "empty")])
+    assert "Repository findings: GOV-001" in index

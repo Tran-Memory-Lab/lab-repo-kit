@@ -80,7 +80,16 @@ MIN_RESAMPLING_DRAWS = 1000
 
 
 class _CardLoader(yaml.SafeLoader):
-    pass
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+        seen: set[Any] = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"duplicate key `{key}`", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
 
 
 _CardLoader.yaml_implicit_resolvers = {
@@ -709,7 +718,11 @@ def _gov003(ctx: _Ctx, report: Report) -> list[Finding]:
     if ctx.git is None:
         report.notes.append(f"{ctx.cid}: not inside a git work tree; seal checked by hash only")
         return out
-    rel = ctx.commitment.path.resolve().relative_to(ctx.git).as_posix()
+    try:
+        rel = ctx.commitment.path.resolve().relative_to(ctx.git).as_posix()
+    except ValueError:
+        out.append(ctx.f("GOV-003", "the commitment card resolves outside the git work tree"))
+        return out
     added = _git(ctx.git, "log", "--diff-filter=A", "--format=%H", "--", rel)
     adding = added.stdout.split() if added.returncode == 0 else []
     if seal["commit"] not in adding:
@@ -751,7 +764,7 @@ def _gov004(ctx: _Ctx, report: Report) -> list[Finding]:
     if d["state"] == "accepted":
         return [ctx.f("GOV-004", "a post-hoc claim cannot be accepted (cap: qualified)")]
     if d["state"] == "qualified" and not any(
-        "post hoc" in c.lower() for c in d.get("conditions", [])
+        "post hoc" in str(c).lower() for c in d.get("conditions", [])
     ):
         return [
             ctx.f("GOV-004", 'a qualified post-hoc claim must list "post hoc" among its conditions')
@@ -827,7 +840,7 @@ def _gov007(ctx: _Ctx, report: Report) -> list[Finding]:
     ok = [r for r in rows if r["status"].lower() == "ok"]
     forks = _unsettled(ctx)
     broken = any(_broken_ledger(b) for b in ctx.bundles)  # GOV-009 owns it; not overridable
-    if d["state"] == "accepted" and ctx.commitment is not None and forks and not ok and not broken:
+    if d["state"] == "accepted" and forks and not ok and not broken:
         out.append(
             ctx.f(
                 "GOV-007",
@@ -835,15 +848,21 @@ def _gov007(ctx: _Ctx, report: Report) -> list[Finding]:
                 "no bundle has usable ledger rows",
             )
         )
-    elif d["state"] == "accepted" and ctx.commitment is not None and rows:
-        threshold = ctx.commitment.data["majority_threshold"]
+    elif d["state"] == "accepted" and rows:
         support = [r for r in ok if _bool_cell(r["supports"])]
         share = len(support) / len(ok) if ok else 0.0
-        if share < threshold:
+        if ctx.commitment is not None:
+            threshold = ctx.commitment.data["majority_threshold"]
+            short = share < threshold
+            need = f">= {threshold:.0%}"
+        else:  # a post-hoc claim declares no threshold: a strict majority
+            short = share <= 0.5
+            need = "a majority"
+        if short:
             out.append(
                 ctx.f(
                     "GOV-007",
-                    f"accepted needs >= {threshold:.0%} of admissible specifications supporting; "
+                    f"accepted needs {need} of admissible specifications supporting; "
                     f"{len(support)}/{len(ok)} do",
                 )
             )
@@ -1048,7 +1067,7 @@ def _gov010(ctx: _Ctx, report: Report) -> list[Finding]:
                 out.append(
                     ctx.f("GOV-010", "the reviewer is the analyst; review must be independent")
                 )
-            if reviewer["family"] == analyst["family"] and not _nonempty_str(
+            if _ident(reviewer["family"]) == _ident(analyst["family"]) and not _nonempty_str(
                 reviewer.get("same_family_reason")
             ):
                 out.append(
@@ -1296,6 +1315,13 @@ def _state_rows(report: Report) -> list[dict[str, str]]:
     for f in report.findings:
         if f.claim:
             open_by_claim.setdefault(f.claim, []).append(f.code)
+            continue
+        for cid, card in report.claims.items():
+            runs = card.data.get("bundles") if isinstance(card.data, dict) else None
+            if isinstance(runs, list) and any(
+                f.path.startswith(f"governance/bundles/{r}/") for r in runs if isinstance(r, str)
+            ):
+                open_by_claim.setdefault(cid, []).append(f.code)
     rows = []
     for cid, card in sorted(report.claims.items()):
         d = card.data
@@ -1350,6 +1376,15 @@ def render_index(repos: list[tuple[str, Path]]) -> str:
     for name, path in repos:
         report = check_repo(path)
         out += [f"## {name}", ""]
+        repo_level = sorted(
+            {
+                f.code
+                for f in report.findings
+                if not f.claim and not f.path.startswith("governance/bundles/")
+            }
+        )
+        if repo_level:
+            out += [f"Repository findings: {', '.join(repo_level)} (run `lab-governed check`).", ""]
         rows = _state_rows(report)
         if not rows:
             out += ["(no claims)", ""]
@@ -1458,6 +1493,9 @@ def main(argv: list[str] | None = None) -> int:
             name, sep, path = item.partition("=")
             if not sep:
                 print(f"error: --repo needs NAME=PATH, got {item}", file=sys.stderr)
+                return 2
+            if not Path(path).is_dir():
+                print(f"error: --repo {name}: no such directory {path}", file=sys.stderr)
                 return 2
             repos.append((name, Path(path)))
         text = render_index(repos)
