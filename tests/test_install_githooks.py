@@ -553,3 +553,24 @@ def test_pre_commit_parses_leading_env_vars_without_shell_and_quotes_windows_pat
         check=False,
     )
     assert nt_probe.returncode == 0, nt_probe.stdout + nt_probe.stderr
+
+
+def test_with_quality_guard_installs_hook_and_blocks_paper_test(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    empty_home = tmp_path / "home"
+    empty_home.mkdir()
+    env = {"HOME": str(empty_home)}
+
+    assert main(["--repo", str(repo), "--with-quality-guard", "--no-commit-msg"]) == 0
+    q_hook = repo / ".githooks" / "quality_guard.py"
+    assert q_hook.is_file()
+    assert os.access(q_hook, os.X_OK)
+
+    _stage_file(repo, "tests/test_empty.py", "def test_nothing():\n    x = 1\n")
+    bad_commit = _git(repo, "commit", "-m", "Add paper test", env=env)
+    assert bad_commit.returncode != 0
+    assert "LQ-PY-TEST-001" in (bad_commit.stdout + bad_commit.stderr)
+
+    _stage_file(repo, "tests/test_empty.py", "def test_real():\n    assert 1 + 1 == 2\n")
+    ok_commit = _git(repo, "commit", "-m", "Add real test", env=env)
+    assert ok_commit.returncode == 0, ok_commit.stdout + ok_commit.stderr

@@ -4,9 +4,9 @@ Reads .lab-repo-kit/VERSION in the consuming repository and checks, against a ch
 of the kit at that tag:
 
 - vendored policy files match the kit's policy/*.md, with none missing, modified, or surplus;
-- if ``.githooks/raw_data_guard.py`` exists, its contents (after stripping an optional
-  leading ``#!/usr/bin/env python3\\n`` shebang) match the kit's
-  ``src/lab_repo_kit/raw_data_guard.py``;
+- if ``.githooks/raw_data_guard.py`` or ``.githooks/quality_guard.py`` exists, its
+  contents (after stripping an optional leading ``#!/usr/bin/env python3\\n`` shebang)
+  match the kit's ``src/lab_repo_kit/raw_data_guard.py`` or ``quality_guard.py``;
 - every kit reference in .pre-commit-config.yaml and .github/workflows/*.yml(.yaml)
   (hook rev, ``uses:`` tag, pip-install tag, ``kit-ref``, ``KIT_REF``) equals ``v`` plus
   the vendored VERSION.
@@ -133,6 +133,18 @@ def main(argv: list[str] | None = None) -> int:
             if actual_guard != expected_guard:
                 drift.append(f"modified {hook_guard}")
             checked.append(".githooks/raw_data_guard.py")
+
+    hook_quality = repo / ".githooks" / "quality_guard.py"
+    if hook_quality.is_file():
+        kit_quality = kit / "src" / "lab_repo_kit" / "quality_guard.py"
+        if not kit_quality.is_file():
+            drift.append(f"missing {kit_quality}")
+        else:
+            actual_quality = _strip_python_shebang(hook_quality.read_text(encoding="utf-8"))
+            expected_quality = _strip_python_shebang(kit_quality.read_text(encoding="utf-8"))
+            if actual_quality != expected_quality:
+                drift.append(f"modified {hook_quality}")
+            checked.append(".githooks/quality_guard.py")
 
     def judge(label: str, refs: list[tuple[int, str, str]]) -> None:
         for no, _, ref in refs:
