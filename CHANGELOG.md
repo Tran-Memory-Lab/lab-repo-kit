@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.5.0 — 2026-12-15
+
+- New `lab-quality-guard` (`lab_repo_kit.quality_guard:main`): stdlib-only (`Python >= 3.11`)
+  deterministic checker for Python & R scientific repositories:
+  - Python AST & R `testthat` test-smell checks (`LQ-PY-TEST-001..004`, `LQ-R-TEST-001..004`):
+    zero-assertion paper tests (allowing `pytest.raises`/`warns`/`fail`, `assert_*`/`check_*`,
+    unittest `assert*`, configurable `--assert-helper-prefix`, and R `expect_*`/`fail`/`succeed`),
+    conditional-only `if`/`for`/`while`/`try-except`/short-circuit assertions, loose floating-point
+    tolerances (`>= 1e-2`) lacking `# tol-rationale: <text>`, and skip/xfail ratcheting against
+    `.lab-quality-ratchet.json` (default `0`).
+  - PR test-tampering freeze (`--base <ref>`, `LQ-DIFF-001..004`): merge-base diff across
+    pre-existing Python/R test files rejecting test deletion, renames out of test discovery, lost
+    assertions, added skips/xfails, and tolerance widenings unless a structured
+    `Spec-Change-Approved: <id>` marker is present.
+  - Source portability, batch, notebook, `@profile`, and vendored-license hygiene
+    (`LQ-SRC-001..002`, `LQ-HYG-001..006`): hardcoded local home paths across `_targets.R`, `src/`,
+    `R/`, `reports/`, `configs/*.toml`, and `.ipynb` code cells; ownerless `TODO` comments lacking
+    `TODO(#N)` / `TODO(D-NNN)` anchors; `%autoreload` magic; unstripped `.ipynb` outputs/execution
+    counts; blocking interactive/debugger calls (`plt.show`, `breakpoint`, `pdb.set_trace`, R `View`,
+    `browser`, `readline`); leftover `@profile` decorators; and `third_party/`/`vendor/` upstream
+    license + root `THIRD_PARTY_NOTICES.md` checks.
+  - `GA-017` claim-bundle gate (`--check-bundles <dir>`, `LQ-GA17-001..003`): rejects
+    `ci_smoke_only = true`, `ci_fast_mode = true`, `claim_bundle_eligible = false`, or
+    `scoring_ci_fast.toml` in `bundle_manifest.json` or config snapshots, verifies pre-declared
+    random seed metadata, and validates 64-hex SHA-256 frozen response cache hashes plus
+    validation-subset references whenever an LLM-as-instrument step is declared.
+- New shared Ruff preset `presets/ruff-scientific.toml` aligned with `init-project` `v0.7.5`
+  (`S101`, `F403`, `E722`, `BLE001`, `S110`, `B006`, `S105`–`S107`, `S301`, `T201`, `PT`;
+  `force-exclude = true` over `.githooks`, `_lab-repo-kit`, `third_party`, `vendor`; per-file
+  exemptions for `**/tests/**`, `**/reports/**`, and `**/tools/**`).
+- New reusable workflow `.github/workflows/quality-check.yml` (`workflow_call`, `kit-ref` input)
+  and `.pre-commit-hooks.yaml` entry `lab-quality-guard`.
+- `lab-install-githooks` adds opt-in `--with-quality-guard` to install `.githooks/quality_guard.py`
+  and run it in `pre-commit`; `lab-check-vendored` now also checks `.githooks/quality_guard.py`
+  when present.
+- No change to `policy/lab-policy.md`. Consumers bump their pins and `.lab-repo-kit/VERSION`
+  together, as before.
+
 ## v0.4.0 — 2026-11-28
 
 - New `lab-install-githooks` (`lab_repo_kit.install_githooks:main`): installs tracked executable
