@@ -104,11 +104,12 @@ hashes) also apply.
 **Specification ledger** (CSV, header row): `spec_id`, one column per unsettled fork, `estimate`,
 `ci_low`, `ci_high`, `supports` (`true`/`false`), `status` (`ok`/`failed`). Admissible rows are
 `status == ok`, and their `estimate`, `ci_low`, and `ci_high` are finite numbers with
-`ci_low <= ci_high`. Each `spec_id` appears once, and there is one admissible row per
-specification (GOV-006). Every row with `status == failed` has a matching `failed_branches` entry. No
+`ci_low <= ci_high`. No header column repeats. Each `spec_id` appears once, and there is one
+admissible row per specification (GOV-006); with no unsettled forks there is one specification, so
+at most one admissible row. Every row with `status == failed` has a matching `failed_branches` entry. No
 row has more fields than the header.
 
-**Seed panel** (CSV, header row): `seed` (an integer, each one distinct), `estimate` (a finite
+**Seed panel** (CSV, header row, no repeated column): `seed` (an integer, each one distinct), `estimate` (a finite
 number), `supports` (`true`/`false`); one row per seed or start.
 
 ## Seal (GA-007, GA-032)
@@ -154,9 +155,9 @@ overrides the rule.
   at least one evidence path in the `ladder_evidence` of the claim's bundles, and every listed
   path is an existing file (a directory is not evidence). This rule runs even when the claim's
   commitment cannot be resolved. `allowed_language` does not rank above the ceiling for `ladder_level`.
-- **GOV-006 Multiverse (GA-009).** When the claim has unsettled forks, at any ladder level, each
-  admissible ledger row across the claim's bundles uses only declared fork levels, and no two
-  admissible rows share a fork combination; these findings cannot be overridden, because GOV-007
+- **GOV-006 Multiverse (GA-009).** At any ladder level, each admissible ledger row across the
+  claim's bundles uses only declared fork levels, and no two admissible rows share a fork
+  combination (with no unsettled forks, at most one admissible row); these findings cannot be overridden, because GOV-007
   counts the rows. When the claim has unsettled forks and `ladder_level` >= `L2`,
   some bundle has a `specification_ledger` whose columns include every unsettled fork and whose
   rows cover every combination of the declared levels.

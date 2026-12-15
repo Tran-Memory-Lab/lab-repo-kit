@@ -1,0 +1,15 @@
+rule: GOV-006
+expect: fail
+description: No unsettled forks, so one specification; its non-supporting row plus two supporting copies
+  under new spec_ids would make 2/3.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

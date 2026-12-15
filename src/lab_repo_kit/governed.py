@@ -269,6 +269,12 @@ def _read_csv(path: Path, required: tuple[str, ...]) -> tuple[list[dict[str, str
             raw = list(reader)
     except (OSError, UnicodeDecodeError, csv.Error) as exc:
         return [], f"unreadable CSV ({exc})"
+    repeated = sorted({c for c in columns if columns.count(c) > 1})
+    if repeated:
+        return (
+            [],
+            f"header repeats columns {repeated} (a reader and the checker must see one value)",
+        )
     missing = [c for c in required if c not in columns]
     if missing:
         return [], f"missing columns {missing}"
@@ -838,7 +844,8 @@ def _spec_rows_problem(ctx: _Ctx, forks: dict[str, list[str]]) -> Finding | None
                 bad = {f: r.get(f) for f in forks}
                 msg = f"has fork levels {bad} the analysis does not declare"
             elif (combo := tuple(r[f] for f in forks)) in combos:
-                msg = f"repeats specification {dict(zip(forks, combo))}; one row per specification"
+                spec = dict(zip(forks, combo)) if forks else "(no unsettled forks)"
+                msg = f"repeats specification {spec}; one row per specification"
             else:
                 combos.add(combo)
                 continue
@@ -852,12 +859,10 @@ def _spec_rows_problem(ctx: _Ctx, forks: dict[str, list[str]]) -> Finding | None
 
 def _gov006(ctx: _Ctx, report: Report) -> list[Finding]:
     forks = _unsettled(ctx)
-    if not forks:
-        return []
-    problem = _spec_rows_problem(ctx, forks)
+    problem = _spec_rows_problem(ctx, forks)  # with no forks, one specification: one row
     if problem is not None:
         return [problem]
-    if _rank(ctx.claim.data["ladder_level"]) < 2:
+    if not forks or _rank(ctx.claim.data["ladder_level"]) < 2:
         return []
     needed = {tuple(combo) for combo in itertools.product(*forks.values())}
     if any(_broken_ledger(b) for b in ctx.bundles):

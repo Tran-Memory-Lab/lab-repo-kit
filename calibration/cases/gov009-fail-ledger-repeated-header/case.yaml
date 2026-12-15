@@ -1,0 +1,15 @@
+rule: GOV-009
+expect: fail
+description: The ledger header repeats `supports`; a reader sees the first column (false), DictReader
+  keeps the last (true).
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .
