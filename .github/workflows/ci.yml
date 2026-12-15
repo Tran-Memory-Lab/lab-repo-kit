@@ -13,7 +13,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install . pytest
+      - run: pip install . pytest ruff
       - run: pytest -q
+      - run: ruff check .
+      - run: ruff format --check .
       - name: Scan this repository
-        run: git ls-files -z | xargs -0 lab-raw-data-guard --
+        run: |
+          git ls-files -z | xargs -0 lab-raw-data-guard --
+          lab-quality-guard --repo .

@@ -77,6 +77,14 @@ def render_raw_data_guard() -> str:
     return "#!/usr/bin/env python3\n" + src
 
 
+def render_quality_guard() -> str:
+    """Return executable ``quality_guard.py`` source copied from the package."""
+    src = Path(__file__).with_name("quality_guard.py").read_text(encoding="utf-8")
+    if src.startswith("#!"):
+        return src
+    return "#!/usr/bin/env python3\n" + src
+
+
 def render_pre_commit(
     *,
     exclude_prefixes: Sequence[str] = (),
@@ -84,6 +92,7 @@ def render_pre_commit(
     ruff_format: bool = False,
     ruff_select: str | None = None,
     test_cmd: str | None = None,
+    with_quality_guard: bool = False,
 ) -> str:
     """Render the tracked ``.githooks/pre-commit`` script."""
     norm_prefixes = _normalize_prefixes(exclude_prefixes)
@@ -137,6 +146,7 @@ EXCLUDE_GLOBS = {norm_globs!r}
 RUFF_FORMAT = {ruff_format!r}
 RUFF_SELECT = {effective_select!r}
 TEST_CMD = {test_cmd!r}
+QUALITY_GUARD = {with_quality_guard!r}
 
 HARD_RAW_EXTENSIONS = (
     ".tsv.gz",
@@ -251,6 +261,15 @@ if guard_files:
     )
     if guard_proc.returncode != 0:
         sys.exit(guard_proc.returncode)
+    if QUALITY_GUARD and Path(".githooks/quality_guard.py").is_file():
+        q_proc = subprocess.run(
+            [sys.executable, ".githooks/quality_guard.py", "--", *guard_files],
+            stdin=subprocess.DEVNULL,
+            env=sub_env,
+            check=False,
+        )
+        if q_proc.returncode != 0:
+            sys.exit(q_proc.returncode)
 
 # 3. Lint staged Python files outside excluded prefixes (prefer $REPO_ROOT/.venv/bin/ruff).
 py_files = [
@@ -494,6 +513,7 @@ def install_githooks(
     exclude_prefixes: Sequence[str] = (),
     exclude_globs: Sequence[str] = (),
     with_lfs: bool = False,
+    with_quality_guard: bool = False,
     include_commit_msg: bool = True,
     configure_git: bool = True,
 ) -> list[Path]:
@@ -505,6 +525,11 @@ def install_githooks(
     _write_executable(guard_path, render_raw_data_guard())
     written.append(guard_path)
 
+    if with_quality_guard:
+        q_guard_path = hooks_dir / "quality_guard.py"
+        _write_executable(q_guard_path, render_quality_guard())
+        written.append(q_guard_path)
+
     pre_commit_path = hooks_dir / "pre-commit"
     _write_executable(
         pre_commit_path,
@@ -514,6 +539,7 @@ def install_githooks(
             ruff_format=ruff_format,
             ruff_select=ruff_select,
             test_cmd=test_cmd,
+            with_quality_guard=with_quality_guard,
         ),
     )
     written.append(pre_commit_path)
@@ -580,6 +606,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="install Git LFS hooks (also enabled automatically when .gitattributes has filter=lfs)",
     )
     parser.add_argument(
+        "--with-quality-guard",
+        action="store_true",
+        help="install .githooks/quality_guard.py and run lab-quality-guard on staged files",
+    )
+    parser.add_argument(
         "--no-commit-msg",
         action="store_true",
         help="skip installing .githooks/commit-msg",
@@ -605,6 +636,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             exclude_prefixes=args.exclude_prefix,
             exclude_globs=args.exclude_glob,
             with_lfs=args.with_lfs,
+            with_quality_guard=args.with_quality_guard,
             include_commit_msg=not args.no_commit_msg,
             configure_git=not args.no_git_config,
         )

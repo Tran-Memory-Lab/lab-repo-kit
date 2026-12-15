@@ -1,0 +1,115 @@
+# Reusable workflow. Runs lab-quality-guard (Python/R test smells, PR test-freeze,
+# source portability, batch/notebook/vendored-license hygiene, optional GA-017 bundle gate)
+# and the shared scientific Ruff preset.
+# Call it at an immutable tag and pass the same tag as kit-ref:
+#   uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/quality-check.yml@vX.Y.Z
+#   with: { kit-ref: vX.Y.Z }
+name: quality-check
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        description: lab-repo-kit tag; must equal the tag in the uses line
+        required: true
+        type: string
+      python-version:
+        description: "Python version (>= 3.11) used for lab-quality-guard and Ruff"
+        required: false
+        type: string
+        default: "3.12"
+      base-ref:
+        description: "Optional base git ref for PR test-tampering freeze (defaults to PR base SHA on pull_request events)"
+        required: false
+        type: string
+        default: ""
+      bundles-dir:
+        description: "Optional GA-017 claim bundles directory to validate when present"
+        required: false
+        type: string
+        default: ""
+      run-ruff:
+        description: "Run ruff check with presets/ruff-scientific.toml on Python files"
+        required: false
+        type: boolean
+        default: true
+      ruff-paths:
+        description: "Path(s) passed to ruff check when run-ruff is true"
+        required: false
+        type: string
+        default: "."
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Tran-Memory-Lab/lab-repo-kit
+          ref: ${{ inputs.kit-ref }}
+          path: _lab-repo-kit
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install lab-repo-kit
+        run: pip install --no-deps ./_lab-repo-kit
+
+      - name: Run lab-quality-guard
+        env:
+          LAB_PR_BODY: ${{ github.event.pull_request.body }}
+          INPUT_BASE_REF: ${{ inputs.base-ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          INPUT_BUNDLES_DIR: ${{ inputs.bundles-dir }}
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          cmd = ["lab-quality-guard", "--repo", "."]
+          base_ref = os.environ.get("INPUT_BASE_REF") or os.environ.get("PR_BASE_SHA")
+          if base_ref:
+              cmd.extend(["--base", base_ref, "--head", "HEAD"])
+          bundles_dir = os.environ.get("INPUT_BUNDLES_DIR", "").strip()
+          if bundles_dir and Path(bundles_dir).exists():
+              cmd.extend(["--check-bundles", bundles_dir])
+          proc = subprocess.run(cmd, check=False)
+          sys.exit(proc.returncode)
+          PY
+
+      - name: Run shared scientific Ruff preset
+        if: ${{ inputs.run-ruff }}
+        env:
+          RUFF_PATHS: ${{ inputs.ruff-paths }}
+        run: |
+          pip install ruff
+          python - <<'PY'
+          import os
+          import shlex
+          import subprocess
+          import sys
+
+          paths = shlex.split(os.environ.get("RUFF_PATHS", ".")) or ["."]
+          cmd = [
+              "ruff",
+              "check",
+              "--config",
+              "_lab-repo-kit/presets/ruff-scientific.toml",
+              "--extend-exclude",
+              "_lab-repo-kit",
+              "--",
+              *paths,
+          ]
+          proc = subprocess.run(cmd, check=False)
+          sys.exit(proc.returncode)
+          PY

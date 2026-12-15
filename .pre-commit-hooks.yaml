@@ -4,3 +4,10 @@
   entry: lab-raw-data-guard --
   language: python
   pass_filenames: true
+
+- id: lab-quality-guard
+  name: Scientific code, test-smell, and hygiene guard
+  description: Flags Python/R test smells, hardcoded home paths, ownerless TODOs, interactive batch calls, @profile, unstripped notebooks, and missing vendored licenses.
+  entry: lab-quality-guard --
+  language: python
+  pass_filenames: true

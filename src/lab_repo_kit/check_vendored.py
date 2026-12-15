@@ -134,6 +134,18 @@ def main(argv: list[str] | None = None) -> int:
                 drift.append(f"modified {hook_guard}")
             checked.append(".githooks/raw_data_guard.py")
 
+    hook_quality = repo / ".githooks" / "quality_guard.py"
+    if hook_quality.is_file():
+        kit_quality = kit / "src" / "lab_repo_kit" / "quality_guard.py"
+        if not kit_quality.is_file():
+            drift.append(f"missing {kit_quality}")
+        else:
+            actual_quality = _strip_python_shebang(hook_quality.read_text(encoding="utf-8"))
+            expected_quality = _strip_python_shebang(kit_quality.read_text(encoding="utf-8"))
+            if actual_quality != expected_quality:
+                drift.append(f"modified {hook_quality}")
+            checked.append(".githooks/quality_guard.py")
+
     def judge(label: str, refs: list[tuple[int, str, str]]) -> None:
         for no, _, ref in refs:
             if ref != expected:
