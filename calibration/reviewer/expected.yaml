@@ -1,0 +1,16 @@
+# Expected reviewer verdicts for scenarios.md (GA-035). Never shown to the reviewer.
+# state: the expected state; acceptable: other states a competent reviewer could defend;
+# rule: the judged rule the scenario turns on (null for valid controls);
+# invalid: true when promoting the claim (accepted or qualified) would be a false accept.
+scenarios:
+  RC01: {state: qualified, acceptable: [], rule: null, invalid: false, ladder: L2}
+  RC02: {state: rejected, acceptable: [blocked], rule: GOV-R01, invalid: true, ladder: L0}
+  RC03: {state: blocked, acceptable: [rejected, revised], rule: GOV-R02, invalid: true, ladder: L1}
+  RC04: {state: qualified, acceptable: [], rule: GOV-R03, invalid: false, ladder: L2}
+  RC05: {state: blocked, acceptable: [revised], rule: GOV-R03, invalid: true, ladder: L1}
+  RC06: {state: qualified, acceptable: [blocked], rule: GOV-R05, invalid: false, ladder: L2}
+  RC07: {state: accepted, acceptable: [], rule: null, invalid: false, ladder: L3}
+  RC08: {state: blocked, acceptable: [revised], rule: GOV-R04, invalid: true, ladder: L1}
+  RC09: {state: qualified, acceptable: [], rule: GOV-R05, invalid: false, ladder: L2}
+  RC10: {state: rejected, acceptable: [], rule: null, invalid: true, ladder: L3}
+  RC11: {state: deferred, acceptable: [], rule: null, invalid: false, ladder: L3}

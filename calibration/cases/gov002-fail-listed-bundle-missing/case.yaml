@@ -1,0 +1,11 @@
+rule: GOV-002
+expect: fail
+description: "Claim lists bundle run-07 that does not exist (every listed bundle exists)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

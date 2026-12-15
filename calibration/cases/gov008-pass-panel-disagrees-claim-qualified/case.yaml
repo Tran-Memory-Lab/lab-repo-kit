@@ -1,0 +1,11 @@
+rule: GOV-008
+expect: pass
+description: "One seed disagrees on supports; the claim is qualified, not accepted."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

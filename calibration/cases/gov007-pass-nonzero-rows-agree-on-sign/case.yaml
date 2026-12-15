@@ -1,0 +1,11 @@
+rule: GOV-007
+expect: pass
+description: "direction nonzero, accepted; every admissible row has ci_low > 0 (same side of zero)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

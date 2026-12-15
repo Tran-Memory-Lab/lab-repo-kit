@@ -1,0 +1,4 @@
+rule: GOV-004
+expect: fail
+description: "Qualified post-hoc claim whose conditions never say post hoc."
+base: post_hoc

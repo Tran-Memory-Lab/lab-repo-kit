@@ -1,0 +1,5 @@
+rule: GOV-009
+expect: fail
+description: "Manifest names ledger.csv but the file is absent (claim at L1 so GOV-006 does not apply)."
+base: post_hoc
+delete: ["governance/bundles/run-02/ledger.csv"]

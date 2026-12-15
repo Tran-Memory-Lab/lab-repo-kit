@@ -1,0 +1,11 @@
+rule: GOV-008
+expect: fail
+description: "One seed has supports false (estimate still positive) yet the claim is accepted."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

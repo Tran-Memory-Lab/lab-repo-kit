@@ -1,0 +1,34 @@
+{
+  "schema": "run-bundle/v1",
+  "run_id": "run-02",
+  "commitment": null,
+  "seal": null,
+  "code_commit": "0123456789abcdef0123456789abcdef01234567",
+  "seed": 1,
+  "lockfile": {
+    "path": "uv.lock",
+    "sha256": "{{sha256:governance/bundles/run-02/uv.lock}}"
+  },
+  "session_info": "session_info.txt",
+  "logs": [
+    "run.log"
+  ],
+  "acceptance_rule_executed": "acceptance_rule.txt",
+  "outputs": [
+    {
+      "path": "results.csv",
+      "sha256": "{{sha256:governance/bundles/run-02/results.csv}}"
+    }
+  ],
+  "failed_branches": [],
+  "specification_ledger": "ledger.csv",
+  "seed_panel": null,
+  "ladder_evidence": {
+    "L1": [
+      "evidence/l1.txt"
+    ],
+    "L2": [
+      "evidence/l2.txt"
+    ]
+  }
+}

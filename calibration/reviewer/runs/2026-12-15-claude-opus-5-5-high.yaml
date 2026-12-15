@@ -1,0 +1,16 @@
+# Blind reviewer calibration run, 2026-12-15 (GA-035).
+# Reviewer: Claude Opus 5.5, effort high, given the reviewer contract and scenarios.md only.
+# Condensed from the reviewer's full YAML (state, ladder level, judged rules); full text is in
+# the Research vault handoff for the minimum pilot build session.
+---
+- {claim: TOY-R01, proposed_state: qualified, ladder_level: L2, judged_rules: []}
+- {claim: TOY-R02, proposed_state: rejected, ladder_level: L1, judged_rules: ['GOV-R01']}
+- {claim: TOY-R03, proposed_state: rejected, ladder_level: L1, judged_rules: ['GOV-R02', 'GOV-R06']}
+- {claim: TOY-R04, proposed_state: qualified, ladder_level: L2, judged_rules: ['GOV-R03']}
+- {claim: TOY-R05, proposed_state: blocked, ladder_level: L1, judged_rules: ['GOV-R03']}
+- {claim: TOY-R06, proposed_state: blocked, ladder_level: L1, judged_rules: ['GOV-R05']}
+- {claim: TOY-R07, proposed_state: accepted, ladder_level: L3, judged_rules: []}
+- {claim: TOY-R08, proposed_state: blocked, ladder_level: L1, judged_rules: ['GOV-R04']}
+- {claim: TOY-R09, proposed_state: qualified, ladder_level: L2, judged_rules: ['GOV-R05', 'GOV-R06']}
+- {claim: TOY-R10, proposed_state: rejected, ladder_level: L3, judged_rules: []}
+- {claim: TOY-R11, proposed_state: blocked, ladder_level: L3, judged_rules: []}

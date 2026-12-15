@@ -1,0 +1,4 @@
+rule: GOV-002
+expect: fail
+description: "Bundle names TOY-A1 while post-hoc claim has commitment null."
+base: post_hoc

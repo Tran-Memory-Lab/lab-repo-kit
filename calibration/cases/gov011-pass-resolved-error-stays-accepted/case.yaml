@@ -1,0 +1,11 @@
+rule: GOV-011
+expect: pass
+description: "Resolved post-release error does not demote."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

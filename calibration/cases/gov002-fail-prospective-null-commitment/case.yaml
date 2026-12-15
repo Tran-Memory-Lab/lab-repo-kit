@@ -1,0 +1,11 @@
+rule: GOV-002
+expect: fail
+description: "Prospective claim with commitment null, no seal, bundle commitment null (a prospective claim names a commitment that exists)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

@@ -1,0 +1,6 @@
+rule: GOV-012
+expect: fail
+description: "'As predicted' is never allowed for a post_hoc claim (HTML comment marker)."
+base: post_hoc
+command: parity
+sources: ["abstract.md"]

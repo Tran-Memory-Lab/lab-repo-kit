@@ -1,0 +1,6 @@
+rule: GOV-012
+expect: pass
+description: "'unreliable' and 'causeway' are not lexicon terms ('reliabl*' and 'causes' match whole words only)."
+base: post_hoc
+command: parity
+sources: ["notes.txt"]

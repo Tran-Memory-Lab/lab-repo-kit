@@ -1,0 +1,11 @@
+rule: GOV-003
+expect: fail
+description: "Code commit predates the seal commit (analysis ran before the commitment was sealed)."
+base: prospective
+commits:
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "everything else"
+    paths: ["."]

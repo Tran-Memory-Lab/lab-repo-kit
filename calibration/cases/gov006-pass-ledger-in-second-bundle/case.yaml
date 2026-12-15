@@ -1,0 +1,4 @@
+rule: GOV-006
+expect: pass
+description: "'Some bundle' has the ledger: run-02 has it, run-03 has none."
+base: post_hoc

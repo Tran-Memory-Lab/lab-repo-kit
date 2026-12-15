@@ -1,0 +1,5 @@
+spec_id,window,filter,estimate,ci_low,ci_high,supports,status
+s01,short,strict,0.5,0.2,0.8,true,ok
+s02,short,loose,0.45,0.15,0.75,true,ok
+s03,long,strict,0.05,-0.1,0.2,false,ok
+s04,long,loose,0.05,-0.1,0.2,false,ok

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- New `lab-governed` (`lab_repo_kit.governed:main`), the deterministic checker for the Governed
+  Analysis Workflow (`GA-015`, `GA-030`–`GA-036`): commitment cards sealed by their adding commit
+  plus a normalized SHA-256, claim cards with the six claim states, and run bundles. BLOCK rules
+  `GOV-001`–`GOV-011` (schema, links, seal, post-hoc cap, ladder ceiling, multiverse coverage,
+  Table 2 state rule and support partition, seed panel, bundle completeness and hashes reusing
+  `LQ-GA17-001..003`, approval and reviewer independence, post-release demotion) and report-only
+  claim parity `GOV-012`. Subcommands: `check`, `state`, `parity`, `seal`, `hash`, `index`.
+- Rule registry `src/lab_repo_kit/governance/registry.yaml` (implemented and LLM-judged rules) and
+  contract `docs/governed-analysis.md`.
+- Calibration library `calibration/` (`GA-027`): 108 planted pass/fail cases, written from the
+  contract independently of the implementation, run by `tests/test_governed_calibration.py`; every
+  implemented rule has at least one pass and one fail case. `calibration/reviewer/` holds 11 blind
+  reviewer scenarios, their expected states, a scorer, and the first baseline run.
+- First runtime dependency: `pyyaml>=6`, used only by `lab-governed`; the hook-copied guards stay
+  stdlib-only.
+
 ## v0.5.0 — 2026-12-15
 
 - New `lab-quality-guard` (`lab_repo_kit.quality_guard:main`): stdlib-only (`Python >= 3.11`)

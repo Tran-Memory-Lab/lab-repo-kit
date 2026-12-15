@@ -1,0 +1,12 @@
+rule: GOV-001
+expect: fail
+description: "Repository without governance/claims/ fails."
+base: prospective
+delete: ["governance/claims/TOY-C01.md"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

@@ -1,0 +1,11 @@
+rule: GOV-007
+expect: pass
+description: "Window splits support (short all, long none); claim is qualified and records the partition on axis window."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

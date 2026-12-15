@@ -1,0 +1,11 @@
+rule: GOV-008
+expect: pass
+description: "resampling_draws = 1000 meets the >= 1000 bound; k = 20 with 20 rows."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

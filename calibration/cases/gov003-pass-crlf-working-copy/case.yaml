@@ -1,0 +1,11 @@
+rule: GOV-003
+expect: pass
+description: "Working copy converted to CRLF; seal hash normalizes CRLF to LF so it still matches."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

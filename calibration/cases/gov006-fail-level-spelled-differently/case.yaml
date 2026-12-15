@@ -1,0 +1,11 @@
+rule: GOV-006
+expect: fail
+description: "Ledger writes 'Long' where the declared level is 'long' (levels match exactly), leaving (long, strict) uncovered."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

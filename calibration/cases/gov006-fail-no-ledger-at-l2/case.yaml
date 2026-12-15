@@ -1,0 +1,5 @@
+rule: GOV-006
+expect: fail
+description: "L2 claim with an unsettled fork and no specification_ledger."
+base: post_hoc
+delete: ["governance/bundles/run-02/ledger.csv"]

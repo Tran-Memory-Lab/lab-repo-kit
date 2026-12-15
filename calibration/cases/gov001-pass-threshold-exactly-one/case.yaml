@@ -1,0 +1,11 @@
+rule: GOV-001
+expect: pass
+description: "majority_threshold = 1 is inside 0.5 < x <= 1; all rows support so no other rule fires."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

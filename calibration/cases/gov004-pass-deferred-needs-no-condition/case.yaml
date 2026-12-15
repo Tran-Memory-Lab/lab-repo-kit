@@ -1,0 +1,4 @@
+rule: GOV-004
+expect: pass
+description: "Post-hoc claim at deferred (not accepted, not qualified) needs no post hoc condition."
+base: post_hoc

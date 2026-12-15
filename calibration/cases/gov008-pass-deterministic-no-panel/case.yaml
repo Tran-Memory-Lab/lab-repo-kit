@@ -1,0 +1,12 @@
+rule: GOV-008
+expect: pass
+description: "Non-stochastic analysis: no seeds block, no seed_panel needed."
+base: prospective
+delete: ["governance/bundles/run-01/seed_panel.csv"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

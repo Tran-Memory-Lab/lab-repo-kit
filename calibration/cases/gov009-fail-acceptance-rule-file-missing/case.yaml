@@ -1,0 +1,12 @@
+rule: GOV-009
+expect: fail
+description: "acceptance_rule_executed names an absent file."
+base: prospective
+delete: ["governance/bundles/run-01/acceptance_rule.txt"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

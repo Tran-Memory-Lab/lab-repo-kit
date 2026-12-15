@@ -1,0 +1,11 @@
+rule: GOV-001
+expect: fail
+description: "File stem TOY-C01 but id TOY-C03 (stem equals id)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

@@ -1,0 +1,4 @@
+rule: GOV-011
+expect: fail
+description: "Open error on a qualified post-hoc claim."
+base: post_hoc

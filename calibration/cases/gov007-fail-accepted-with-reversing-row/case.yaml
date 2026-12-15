@@ -1,0 +1,11 @@
+rule: GOV-007
+expect: fail
+description: "Accepted, share 0.75, but one row has ci_high < 0 reversing the positive direction."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

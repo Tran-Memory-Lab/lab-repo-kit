@@ -1,0 +1,11 @@
+rule: GOV-007
+expect: pass
+description: "Row with ci_high = 0 is not reversal (needs ci_high < 0); share 0.75 >= 0.6."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

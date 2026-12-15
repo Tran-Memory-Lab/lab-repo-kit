@@ -1,0 +1,11 @@
+rule: GOV-001
+expect: fail
+description: "majority_threshold 0.5 violates 0.5 < x (strict lower bound)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

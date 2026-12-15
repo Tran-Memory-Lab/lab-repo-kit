@@ -1,0 +1,129 @@
+# Governed-analysis rule registry (GA-015). Analysis repositories pin a kit release, so a rule
+# change never alters a past verdict. Semantics: docs/governed-analysis.md.
+#
+# severity:  BLOCK  fails closed until fixed or overridden by a human with a reason (GA-008)
+#            REPORT findings are reported for a human to resolve, never enforced (GA-010)
+#            FINDING an LLM-judged finding the human weighs at promotion (GA-008)
+# lifecycle: implemented  a deterministic check in lab_repo_kit.governed, with calibration cases
+#            llm-judged   applied by the statistics reviewer; calibrated by reviewer scenarios
+registry_version: 1
+rules:
+  - id: GOV-001
+    title: Card and manifest schema
+    decisions: [GA-018, GA-031]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: false
+    required_fix: Complete the card or manifest fields named in the finding.
+  - id: GOV-002
+    title: Links between claims, commitments, and bundles
+    decisions: [GA-014]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Point the claim at an existing commitment and bundles, or set provenance post_hoc.
+  - id: GOV-003
+    title: Commitment seal intact
+    decisions: [GA-007, GA-032]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Restore the sealed commitment, or write and seal a successor commitment.
+  - id: GOV-004
+    title: Post-hoc claims capped at qualified
+    decisions: [GA-013]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Lower the state to qualified or below and list "post hoc" among the conditions.
+  - id: GOV-005
+    title: Ladder ceiling on level and language
+    decisions: [GA-006]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Add the missing ladder evidence, or lower the ladder level and allowed language.
+  - id: GOV-006
+    title: Multiverse over unsettled forks
+    decisions: [GA-009]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Run every combination of unsettled fork levels, or keep the claim below L2.
+  - id: GOV-007
+    title: Table 2 state rule and support partition
+    decisions: [GA-005]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Qualify the claim, or record the support partition along the splitting fork.
+  - id: GOV-008
+    title: Seed and start panel
+    decisions: [GA-005, BC-013, BC-039]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Run the declared seed panel (k >= 20) from the declared base seed; cap flips.
+  - id: GOV-009
+    title: Run bundle complete with matching hashes
+    decisions: [GA-017, BC-013, BC-021]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Rebuild the bundle from a full (not fast-CI) run with every required member.
+  - id: GOV-010
+    title: Human approval and reviewer independence
+    decisions: [GA-004, GA-021, GA-034]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: false
+    required_fix: Have an independent reviewer assign the state and a human approve promotion.
+  - id: GOV-011
+    title: Post-release error demotion
+    decisions: [BC-058]
+    severity: BLOCK
+    lifecycle: implemented
+    overridable: true
+    required_fix: Demote to revised, blocked, or rejected until the error is resolved.
+  - id: GOV-012
+    title: Claim parity on public surfaces
+    decisions: [GA-010, GA-019]
+    severity: REPORT
+    lifecycle: implemented
+    overridable: false
+    required_fix: Reword to the claim's allowed language, or cite an accepted or qualified claim.
+
+  # LLM-judged rules: the statistics reviewer reads the run bundle against these (GA-021).
+  - id: GOV-R01
+    title: Estimand and scoring direction match the code
+    decisions: [GA-012]
+    severity: FINDING
+    lifecycle: llm-judged
+    note: Read the scoring code; check the sign and coding of every contrast (the paper's NM-H2 miss).
+  - id: GOV-R02
+    title: Multiple comparisons handled across the test family
+    decisions: [GA-006]
+    severity: FINDING
+    lifecycle: llm-judged
+  - id: GOV-R03
+    title: Model structure fits the design
+    decisions: [GA-006, GA-009]
+    severity: FINDING
+    lifecycle: llm-judged
+    note: Repeated measures, random-effects structure, singular fits, pseudoreplication.
+  - id: GOV-R04
+    title: Exclusions and data quality applied as declared
+    decisions: [GA-017]
+    severity: FINDING
+    lifecycle: llm-judged
+  - id: GOV-R05
+    title: Null and recovery controls are the right ones
+    decisions: [GA-006, BC-038, BC-039, BC-040]
+    severity: FINDING
+    lifecycle: llm-judged
+    note: Exchangeability of permutation nulls, structured nulls for autocorrelated data, recovery.
+  - id: GOV-R06
+    title: Claim wording matches the evidence beyond the lexicon
+    decisions: [GA-010]
+    severity: FINDING
+    lifecycle: llm-judged

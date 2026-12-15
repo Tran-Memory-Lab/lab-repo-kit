@@ -1,0 +1,12 @@
+rule: GOV-009
+expect: pass
+description: "renv.lock instead of uv.lock, two logs and two outputs, all present and hashed."
+base: prospective
+delete: ["governance/bundles/run-01/uv.lock"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

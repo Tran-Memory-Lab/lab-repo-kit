@@ -1,0 +1,6 @@
+rule: GOV-012
+expect: fail
+description: "'validated' needs validated-internal; TOY-C02 allows condition-qualified (Typst // marker)."
+base: post_hoc
+command: parity
+sources: ["slides.typ"]

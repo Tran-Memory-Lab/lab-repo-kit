@@ -1,0 +1,43 @@
+{
+  "schema": "run-bundle/v1",
+  "run_id": "run-01",
+  "commitment": "TOY-A1",
+  "seal": {
+    "commit": "{{commit:1}}",
+    "sha256": "{{seal_sha256:governance/commitments/TOY-A1.md}}"
+  },
+  "code_commit": "{{commit:2}}",
+  "seed": "1234",
+  "lockfile": {
+    "path": "uv.lock",
+    "sha256": "{{sha256:governance/bundles/run-01/uv.lock}}"
+  },
+  "session_info": "session_info.txt",
+  "logs": [
+    "run.log"
+  ],
+  "acceptance_rule_executed": "acceptance_rule.txt",
+  "outputs": [
+    {
+      "path": "results.csv",
+      "sha256": "{{sha256:governance/bundles/run-01/results.csv}}"
+    }
+  ],
+  "failed_branches": [],
+  "specification_ledger": "ledger.csv",
+  "seed_panel": {
+    "k": 20,
+    "file": "seed_panel.csv"
+  },
+  "ladder_evidence": {
+    "L1": [
+      "evidence/l1.txt"
+    ],
+    "L2": [
+      "evidence/l2.txt"
+    ],
+    "L3": [
+      "evidence/l3.txt"
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+rule: GOV-009
+expect: fail
+description: "code_commit is 'abc123', not 40-hex."
+base: post_hoc

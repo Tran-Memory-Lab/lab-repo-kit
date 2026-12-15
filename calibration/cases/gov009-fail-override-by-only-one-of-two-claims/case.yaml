@@ -1,0 +1,11 @@
+rule: GOV-009
+expect: fail
+description: "Two claims cite run-01; only TOY-C01 overrides the bad hash, so the bundle finding stands."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

@@ -1,0 +1,4 @@
+rule: GOV-009
+expect: fail
+description: "Named ledger lacks the required status column (claim at L1 so GOV-006 does not apply)."
+base: post_hoc

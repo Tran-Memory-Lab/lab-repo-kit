@@ -1,0 +1,4 @@
+rule: GOV-003
+expect: fail
+description: "Outside git, tampered commitment still fails the hash comparison."
+base: prospective

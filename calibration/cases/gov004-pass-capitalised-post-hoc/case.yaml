@@ -1,0 +1,4 @@
+rule: GOV-004
+expect: pass
+description: "'Post Hoc' capitalised satisfies the case-insensitive containment."
+base: post_hoc

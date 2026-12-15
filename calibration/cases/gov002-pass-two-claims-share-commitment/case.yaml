@@ -1,0 +1,11 @@
+rule: GOV-002
+expect: pass
+description: "Two prospective claims with distinct IDs share one commitment and bundle; uniqueness is on claim IDs only."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

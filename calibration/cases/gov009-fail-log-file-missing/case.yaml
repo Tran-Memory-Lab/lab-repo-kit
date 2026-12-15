@@ -1,0 +1,12 @@
+rule: GOV-009
+expect: fail
+description: "Listed log file is absent."
+base: prospective
+delete: ["governance/bundles/run-01/run.log"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]
