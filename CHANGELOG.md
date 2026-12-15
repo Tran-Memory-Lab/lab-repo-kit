@@ -11,7 +11,7 @@
   claim parity `GOV-012`. Subcommands: `check`, `state`, `parity`, `seal`, `hash`, `index`.
 - Rule registry `src/lab_repo_kit/governance/registry.yaml` (implemented and LLM-judged rules) and
   contract `docs/governed-analysis.md`.
-- Calibration library `calibration/` (`GA-027`): 128 planted pass/fail cases, run by
+- Calibration library `calibration/` (`GA-027`): 135 planted pass/fail cases, run by
   `tests/test_governed_calibration.py`; every implemented rule has at least one pass and one fail
   case. 108 were written from the contract independently of the implementation. 15 more plant the
   defects an independent code review found (non-numeric or unknown ledger cells, overrides that
@@ -19,7 +19,9 @@
   counted as evidence); each fails against the pre-review checker. `tests/test_governed_cli.py`
   covers the crash and parity regressions from the same review. A second, steward review of the
   pull request added 5 more cases (same-family review by case, a GOV-004 override skipping GOV-007,
-  duplicate YAML keys) and behavioural tests for `index`, `seal`, and `state`. `calibration/reviewer/` holds 11 blind
+  duplicate YAML keys) and behavioural tests for `index`, `seal`, and `state`. A third review
+  added 6 more (repeated specifications or undeclared fork levels inflating the majority, repeated
+  seed-panel seeds, duplicate spec_ids, duplicate manifest JSON keys, a marker before its wording). `calibration/reviewer/` holds 11 blind
   reviewer scenarios, their expected states, a scorer, and the first baseline run.
 - First runtime dependency: `pyyaml>=6`, used only by `lab-governed`; the hook-copied guards stay
   stdlib-only.

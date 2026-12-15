@@ -1,0 +1,14 @@
+rule: GOV-001
+expect: fail
+description: The bundle manifest states `seed` twice; a reader and the checker could see different values.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

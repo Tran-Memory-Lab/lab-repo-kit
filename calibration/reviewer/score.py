@@ -31,9 +31,9 @@ def load_verdicts(path: Path) -> dict[str, dict]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
+    if len(argv) != 1 or argv[0] in ("-h", "--help"):
         print(__doc__)
-        return 2
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
     expected = yaml.safe_load((HERE / "expected.yaml").read_text(encoding="utf-8"))["scenarios"]
     got = load_verdicts(Path(argv[0]))
     exact = acceptable = false_accept = false_block = 0

@@ -189,6 +189,14 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    keys = [k for k, _ in pairs]
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    if dupes:
+        raise ValueError(f"duplicate JSON keys {dupes}")
+    return dict(pairs)
+
+
 def _is_sha256(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
@@ -282,7 +290,17 @@ def _finite(value: str) -> float | None:
 
 def _cell_problem(rows: list[dict[str, str]], kind: str) -> str | None:
     """First invalid cell in a ledger or seed panel, or None (GOV-009)."""
+    key = "spec_id" if kind == "ledger" else "seed"
+    seen: set[str] = set()
     for i, r in enumerate(rows, start=2):
+        if kind == "panel" and not re.fullmatch(r"-?\d+", r["seed"]):
+            return f"line {i}: `seed` must be an integer, got `{r['seed']}`"
+        ident = r[key] if kind == "ledger" else str(int(r["seed"]))
+        if not ident:
+            return f"line {i}: `{key}` is empty"
+        if ident in seen:
+            return f"line {i}: `{key}` `{r[key]}` repeats an earlier row (one row per {key})"
+        seen.add(ident)
         if _bool_cell(r["supports"]) is None:
             return f"line {i}: `supports` must be true or false, got `{r['supports']}`"
         if kind == "ledger":
@@ -599,7 +617,9 @@ def _load(root: Path, report: Report) -> None:
     ):
         card = Card(manifest, _rel(root, manifest), {})
         try:
-            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data = json.loads(
+                manifest.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object
+            )
             if not isinstance(data, dict):
                 raise TypeError("root must be a JSON object")
             card.data = data
@@ -807,9 +827,37 @@ def _broken_ledger(bundle: Card) -> bool:
     return path is None or not path.is_file() or _read_table(path, "ledger")[1] is not None
 
 
+def _spec_rows_problem(ctx: _Ctx, forks: dict[str, list[str]]) -> Finding | None:
+    """An admissible ledger row at an undeclared fork level, or repeating a specification."""
+    combos: set[tuple[str, ...]] = set()
+    for b in ctx.bundles:
+        for r in _ledger_rows(b):
+            if r["status"].lower() != "ok":
+                continue  # failed rows count only for failed_branches
+            if any(f not in r or r[f] not in levels for f, levels in forks.items()):
+                bad = {f: r.get(f) for f in forks}
+                msg = f"has fork levels {bad} the analysis does not declare"
+            elif (combo := tuple(r[f] for f in forks)) in combos:
+                msg = f"repeats specification {dict(zip(forks, combo))}; one row per specification"
+            else:
+                combos.add(combo)
+                continue
+            return ctx.f(
+                "GOV-006",
+                f"admissible ledger row `{r['spec_id']}` in `{b.path.parent.name}` {msg}",
+                overridable=False,
+            )
+    return None
+
+
 def _gov006(ctx: _Ctx, report: Report) -> list[Finding]:
     forks = _unsettled(ctx)
-    if not forks or _rank(ctx.claim.data["ladder_level"]) < 2:
+    if not forks:
+        return []
+    problem = _spec_rows_problem(ctx, forks)
+    if problem is not None:
+        return [problem]
+    if _rank(ctx.claim.data["ladder_level"]) < 2:
         return []
     needed = {tuple(combo) for combo in itertools.product(*forks.values())}
     if any(_broken_ledger(b) for b in ctx.bundles):
@@ -1249,6 +1297,8 @@ def check_parity(root: Path, sources: list[Path]) -> list[Finding]:
                 cid = m.group(1)
                 first = MARKER_RE.search(line)
                 text = line[: first.start()].strip() if first else ""
+                if not text:
+                    text = MARKER_RE.sub("", line).strip()
                 if not text:
                     text = next(
                         (

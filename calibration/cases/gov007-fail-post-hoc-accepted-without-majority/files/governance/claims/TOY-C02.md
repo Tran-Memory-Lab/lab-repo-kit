@@ -16,7 +16,7 @@ state: accepted
 ladder_level: L2
 allowed_language: condition-qualified
 conditions: ["Exploratory post hoc analysis"]
-support_partition: null
+support_partition: {axis: window, levels: {short: supports, long: "does not support"}}
 approval: {by: Lab PI, on: "2026-01-02"}
 overrides:
   - {rule: GOV-004, by: Lab PI, on: "2026-01-03", reason: planted}

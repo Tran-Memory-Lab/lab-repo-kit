@@ -1,0 +1,15 @@
+rule: GOV-006
+expect: pass
+description: 'Control: the four declared specifications, each once, with mixed support at every level
+  (2/4 would fail GOV-007, so the claim is qualified).'
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

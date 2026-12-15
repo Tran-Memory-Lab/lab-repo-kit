@@ -104,11 +104,12 @@ hashes) also apply.
 **Specification ledger** (CSV, header row): `spec_id`, one column per unsettled fork, `estimate`,
 `ci_low`, `ci_high`, `supports` (`true`/`false`), `status` (`ok`/`failed`). Admissible rows are
 `status == ok`, and their `estimate`, `ci_low`, and `ci_high` are finite numbers with
-`ci_low <= ci_high`. Every row with `status == failed` has a matching `failed_branches` entry. No
+`ci_low <= ci_high`. Each `spec_id` appears once, and there is one admissible row per
+specification (GOV-006). Every row with `status == failed` has a matching `failed_branches` entry. No
 row has more fields than the header.
 
-**Seed panel** (CSV, header row): `seed`, `estimate` (a finite number), `supports`
-(`true`/`false`); one row per seed or start.
+**Seed panel** (CSV, header row): `seed` (an integer, each one distinct), `estimate` (a finite
+number), `supports` (`true`/`false`); one row per seed or start.
 
 ## Seal (GA-007, GA-032)
 
@@ -131,7 +132,7 @@ overrides the rule.
 
 - **GOV-001 Card schema (GA-018, GA-031).** Every card has the required fields with the types and
   values above, and its file stem equals `id`; a card that repeats a key fails (a reader and the
-  checker must see the same value). Every manifest is a JSON object with a known
+  checker must see the same value). Every manifest is a JSON object, with no repeated key, with a known
   `schema` and a `run_id` equal to its directory name, and each key it has carries the type above
   (a missing manifest key is GOV-009). Conditional requirements that a later rule names (the seal,
   the reviewer, the approval, a prospective claim's commitment) belong to that rule. A repository
@@ -153,7 +154,10 @@ overrides the rule.
   at least one evidence path in the `ladder_evidence` of the claim's bundles, and every listed
   path is an existing file (a directory is not evidence). This rule runs even when the claim's
   commitment cannot be resolved. `allowed_language` does not rank above the ceiling for `ladder_level`.
-- **GOV-006 Multiverse (GA-009).** When the claim has unsettled forks and `ladder_level` >= `L2`,
+- **GOV-006 Multiverse (GA-009).** When the claim has unsettled forks, at any ladder level, each
+  admissible ledger row across the claim's bundles uses only declared fork levels, and no two
+  admissible rows share a fork combination; these findings cannot be overridden, because GOV-007
+  counts the rows. When the claim has unsettled forks and `ladder_level` >= `L2`,
   some bundle has a `specification_ledger` whose columns include every unsettled fork and whose
   rows cover every combination of the declared levels.
 - **GOV-007 Table 2 state rule (GA-005).** Using the rows of the claim's bundles' specification
@@ -191,7 +195,8 @@ overrides the rule.
 - **GOV-012 Claim parity (GA-010, GA-019; report-only).** `lab-governed parity <repo> <source>...`
   reads manuscript, slide, or abstract sources. A claim marker is a comment of the form
   `% claim: ID`, `// claim: ID`, `# claim: ID`, or `<!-- claim: ID -->`. The checked wording is the
-  text of the marker's line before the comment, or, if that is empty, the nearest preceding
+  text of the marker's line before the comment, or, if that is empty, the text after it, or, if
+  that is empty too, the nearest preceding
   line that holds text other than markers (so stacked markers all check the same sentence). Findings: the ID has no claim card; the claim's state is not `accepted` or
   `qualified`; the wording uses a term above the claim's `allowed_language` (lexicon below); a
   `post_hoc` claim's wording uses confirmatory framing. Exit 1 means findings exist; they are
