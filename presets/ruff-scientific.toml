@@ -6,10 +6,12 @@ force-exclude = true
 extend-exclude = [".githooks", "_lab-repo-kit", "third_party", "vendor", "Code/third_party", "Code/vendor"]
 
 [lint]
-# F403 wildcard imports; E722/BLE001/S110 bare or swallowed exceptions; B006 mutable defaults;
-# S105-S107 hardcoded secrets; S301 unsafe pickle; T201 print() in src/; PT pytest smells (PT011/B017, PT015, PT018).
-select = ["E", "F", "W", "B", "BLE", "PT", "S105", "S106", "S107", "S110", "S301", "T20"]
+# S101 -O-strippable assert in src/; F403 wildcard imports; E722/BLE001/S110 bare or swallowed
+# exceptions; B006 mutable defaults; S105-S107 hardcoded secrets; S301 unsafe pickle;
+# T201 print() in src/; PT pytest smells (PT011/B017, PT015, PT018).
+select = ["E", "F", "W", "B", "BLE", "PT", "S101", "S105", "S106", "S107", "S110", "S301", "T20"]
 
 [lint.per-file-ignores]
-"**/tests/**" = ["S105", "S106", "T20"]
+"**/tests/**" = ["S101", "S105", "S106", "T20"]
 "**/reports/**" = ["T20"]
+"**/tools/**" = ["T20"]

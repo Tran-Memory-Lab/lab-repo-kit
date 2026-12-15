@@ -408,8 +408,19 @@ def test_source_machine_paths_and_todos_positive_and_negative(
         "R/clean.R",
         '# TODO(#99): follow up\np <- "/home/anonymous/project/"\n',
     )
+    _write(
+        tmp_path,
+        "configs/scoring.toml",
+        'ci_fast_mode = false\nclaim_bundle_eligible = true\nexample_dir = "/Users/example/raw/"\n',
+    )
     rc, out = _run_guard(tmp_path, capsys=capsys)
     assert rc == 0, out
+
+    _write(
+        tmp_path,
+        "configs/scoring.toml",
+        'data_root = "/Users/researcher_lab/raw_sessions/"\n',
+    )
 
     _write(
         tmp_path,
@@ -441,6 +452,7 @@ def test_source_machine_paths_and_todos_positive_and_negative(
     assert "_targets.R:2: [LQ-SRC-001]" in out
     assert "reports/analysis.qmd:6: [LQ-SRC-002]" in out
     assert "reports/analysis.qmd:7: [LQ-SRC-001]" in out
+    assert "configs/scoring.toml:1: [LQ-SRC-001]" in out
 
 
 def test_shared_ruff_scientific_preset_enforces_required_rules(tmp_path: Path) -> None:
@@ -461,6 +473,7 @@ def test_shared_ruff_scientific_preset_enforces_required_rules(tmp_path: Path) -
         "tests/test_good.py",
         "import pytest\n\n"
         "def test_ok():\n"
+        "    assert 1 + 1 == 2\n"
         "    print('debug allowed in tests')\n"
         "    with pytest.raises(ValueError, match='boom'):\n"
         "        raise ValueError('boom')\n",
@@ -483,6 +496,7 @@ def test_shared_ruff_scientific_preset_enforces_required_rules(tmp_path: Path) -
         "from math import *\n\n"
         "PASSWORD = 'hardcoded-secret-value'\n\n"
         "def bad(items=[]):\n"
+        "    assert items is not None\n"
         "    print(items)\n"
         "    try:\n"
         "        return pickle.loads(b'')\n"
@@ -514,6 +528,7 @@ def test_shared_ruff_scientific_preset_enforces_required_rules(tmp_path: Path) -
     combined = bad_proc.stdout + bad_proc.stderr
     for code in (
         "F403",
+        "S101",
         "S105",
         "B006",
         "T201",
@@ -686,6 +701,23 @@ def test_ga17_bundle_gate_positive_and_negative(
     assert "[LQ-GA17-002]" in out
     assert "[LQ-GA17-003]" in out
 
+    # Sabotage 2: manifest records $PIPELINE_CONFIG=configs/scoring_ci_fast.toml without copying TOML.
+    fast_ref_bundle = tmp_path / "bundles_fast_ref" / "run_fast"
+    _write(
+        fast_ref_bundle,
+        "bundle_manifest.json",
+        json.dumps(
+            {
+                "run_id": "run_fast",
+                "pipeline_config": "configs/scoring_ci_fast.toml",
+                "base_seed": 20261215,
+            }
+        ),
+    )
+    rc_fast, out_fast = _run_guard(tmp_path, ["--check-bundles", "bundles_fast_ref"], capsys=capsys)
+    assert rc_fast == 1
+    assert "[LQ-GA17-001]" in out_fast
+
 
 def test_quality_guard_passes_on_this_repository(capsys: pytest.CaptureFixture[str]) -> None:
     rc, out = _run_guard(REPO_ROOT, capsys=capsys)
@@ -851,6 +883,7 @@ def test_ruff_preset_excludes_installed_githooks_and_vendored_dirs(tmp_path: Pat
     from lab_repo_kit.install_githooks import install_githooks
 
     _write(tmp_path, "src/app.py", "def compute(x: int) -> int:\n    return x + 1\n")
+    _write(tmp_path, "tools/decisions.py", "def main() -> None:\n    print('cli output ok')\n")
     _write(
         tmp_path,
         "third_party/upstream_pkg/mod.py",

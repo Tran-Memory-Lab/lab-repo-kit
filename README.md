@@ -97,7 +97,7 @@ Callers that run the guard directly must put `--` before filenames, for example
 | `.github/workflows/kit-drift.yml` | Reusable workflow (`workflow_call`, `kit-ref` input) checking vendored `.lab-repo-kit/` drift | Experimental (`0.x`) |
 | `.github/workflows/python-syntax-check.yml` | Reusable workflow (`workflow_call`) validating Python source files compile without fatal syntax errors | Experimental (`0.x`) |
 | `.github/workflows/taxonomy-audit.yml` | Reusable & scheduled workflow running weekly organization taxonomy audit | Experimental (`0.x`) |
-| `presets/ruff-scientific.toml` | Shared scientific Python Ruff preset (`F403`, `E722`, `BLE001`, `S110`, `B006`, `S105`–`S107`, `S301`, `T201`, `PT`) | Experimental (`0.x`) |
+| `presets/ruff-scientific.toml` | Shared scientific Python Ruff preset (`S101`, `F403`, `E722`, `BLE001`, `S110`, `B006`, `S105`–`S107`, `S301`, `T201`, `PT`) | Experimental (`0.x`) |
 | `policy/lab-policy.md` | Agent-policy fragment copied into `.lab-repo-kit/lab-policy.md` in consuming repositories | Experimental (`0.x`) |
 
 ### What the raw-data guard does and does not catch

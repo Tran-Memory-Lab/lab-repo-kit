@@ -44,7 +44,7 @@ RAW_DATA_FIXTURE_RE = re.compile(
 )
 
 SOURCE_CODE_SCOPE_RE = re.compile(
-    r"^(?:Code/)?(?:_targets\.r|(?:src|R|reports)/.+\.(?:py|r|qmd|rmd))$",
+    r"^(?:Code/)?(?:_targets\.r|(?:src|R|reports)/.+\.(?:py|r|qmd|rmd)|configs/[^/]+\.toml)$",
     re.IGNORECASE,
 )
 
