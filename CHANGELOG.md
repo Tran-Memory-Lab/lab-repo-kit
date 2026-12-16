@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.7.1 — 2026-12-16
+
+- `Spec-Change-Approved:` lifts the `--base` test freeze only for a real approval (#24, PR #25).
+  These no longer count:
+  - a link that is not a GitHub issue, a GitHub pull request or a Markdown file under
+    `docs/decisions/`. **A repository that approves test changes with any other `https://` link must
+    switch to an ID or one of these links.**
+  - a line inside an HTML comment or a code fence;
+  - an empty marker followed by a later line that holds only an ID.
+- Decision IDs may end in one suffix letter, such as `D-1253b`, in `Spec-Change-Approved:` (#20,
+  PR #21) and in `TODO(...)` anchors (#22, PR #23).
+- No other check changes. `lab-raw-data-guard` and the reusable workflows are unchanged apart from
+  their version pins.
+
 ## v0.7.0 — 2026-12-16
 
 - `lab-quality-guard` scope roots are configurable (#17, PR #18). An optional `scope` object in
