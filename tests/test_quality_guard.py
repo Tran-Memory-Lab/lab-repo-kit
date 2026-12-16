@@ -899,16 +899,39 @@ def test_pr_freeze_rename_out_diverged_base_tol_count_and_placeholder_approval(
         "Weaken tests",
     )
 
-    # Placeholder approvals must NOT bypass the freeze.
-    for placeholder in ("Spec-Change-Approved: <id>", "Spec-Change-Approved: TBD"):
+    # Placeholder and malformed approvals must NOT bypass the freeze.
+    for placeholder in ("<id>", "TBD", "D-", "D-b", "D-12xyz", "D-1253b-slug", "D-1253 b"):
+        body = f"Spec-Change-Approved: {placeholder}"
         rc, out = _run_guard(
-            repo, ["--base", "main", "--head", "HEAD", "--pr-body", placeholder], capsys=capsys
+            repo, ["--base", "main", "--head", "HEAD", "--pr-body", body], capsys=capsys
         )
         assert rc == 1
         assert "[LQ-DIFF-001]" in out
         assert "renamed out of test discovery" in out
         assert "[LQ-DIFF-004]" in out
         assert "(1e-06 -> 0.0001)" in out
+
+    # Every decision ID form unlocks it, including a pull request's second record (#20).
+    for approval in (
+        "D-1253",
+        "D-1253b",
+        "AD-030",
+        "S-361",
+        "#12",
+        "Tran-Memory-Lab/lab-repo-kit#20",
+        "https://github.com/Tran-Memory-Lab/lab-repo-kit/issues/20",
+    ):
+        body = f"Spec-Change-Approved: {approval}"
+        rc, out = _run_guard(
+            repo, ["--base", "main", "--head", "HEAD", "--pr-body", body], capsys=capsys
+        )
+        assert rc == 0, (approval, out)
+
+    # A commit trailer carries a suffixed ID too.
+    trailer = "Approve\n\nSpec-Change-Approved: D-1253c"
+    assert _git(repo, "commit", "--allow-empty", "-m", trailer).returncode == 0
+    rc, out = _run_guard(repo, ["--base", "main", "--head", "HEAD"], capsys=capsys)
+    assert rc == 0, out
 
 
 def test_ruff_preset_excludes_installed_githooks_and_vendored_dirs(tmp_path: Path) -> None:
