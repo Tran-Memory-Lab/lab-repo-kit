@@ -1030,6 +1030,8 @@ _GH = "https://github.com/Tran-Memory-Lab/lab-repo-kit"
         f"Spec-Change-Approved: {_GH}/blob/feat/x/docs/decisions/D-2213-quality-guard.md#why",
         # Spacing.
         "Intro.\n\n  spec-change-approved:D-045  \n\nOutro.",
+        "Intro.\n\n   Spec-Change-Approved: D-045",
+        "- Why:\n\n  Spec-Change-Approved: D-045",
         # A real line beside quoted text that has ended, or that never started.
         "<!-- note -->\nSpec-Change-Approved: D-045",
         "<!--\nnote\n```\n-->\nSpec-Change-Approved: D-045",
@@ -1083,6 +1085,13 @@ def test_real_approvals_count_from_every_source(
         "- Example:\n\n  ```\n  Spec-Change-Approved: D-045\n  ```",
         "1. ```\n   Spec-Change-Approved: D-045\n   ```",
         "```\nSpec-Change-Approved: D-045",
+        # In an indented code block: four or more columns, counting tabs.
+        "Example:\n\n    Spec-Change-Approved: D-045",
+        "Example:\n\n\tSpec-Change-Approved: D-045",
+        "Example:\n\n  \tSpec-Change-Approved: D-045",
+        "    Spec-Change-Approved: D-045",
+        # Shown as text on GitHub, but refused because only the line itself is checked.
+        "1.  Why:\n\n    Spec-Change-Approved: D-045",
         # An empty marker with an ID further down.
         "Spec-Change-Approved:\nD-12",
         "Spec-Change-Approved: \n\n#12",

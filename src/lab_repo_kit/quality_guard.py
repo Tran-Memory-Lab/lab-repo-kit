@@ -74,8 +74,9 @@ ANCHORED_TODO_RE = re.compile(
 TOL_RATIONALE_RE = re.compile(r"#\s*tol-rationale:\s*\S+", re.IGNORECASE)
 # One line of a PR description or commit message. A link must name a GitHub issue, pull request or
 # decision record (#24). `[^\S\r]` keeps an empty marker from taking an ID from a later line.
+# At most three leading spaces: Markdown can show a line indented further as a code block.
 SPEC_CHANGE_APPROVED_RE = re.compile(
-    r"""^\s*Spec-Change-Approved:[^\S\r]*
+    r"""^[ ]{0,3}Spec-Change-Approved:[^\S\r]*
     (
         \#\d+
         | [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\#\d+
@@ -1980,7 +1981,7 @@ def _comment_stays_open(line: str, *, in_comment: bool, closes_later: bool) -> b
 
 
 def _find_approval(text: str) -> str | None:
-    """Return the ID or link on the first approval line outside HTML comments and code fences."""
+    """Return the ID or link on the first approval line outside HTML comments and code blocks."""
     lines = text.split("\n")
     last_close = max((i for i, line in enumerate(lines) if "-->" in line), default=-1)
     in_comment = False
