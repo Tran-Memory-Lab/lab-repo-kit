@@ -55,7 +55,7 @@ SOURCE_CODE_MACHINE_PATH_RE = re.compile(
 )
 
 PY_TEST_FILE_RE = re.compile(r"^(?:Code/)?tests/(?:.+/)?(?:test_[^/]+|[^/]+_test)\.py$")
-R_TEST_FILE_RE = re.compile(r"^(?:Code/)?tests/testthat/test-[^/]+\.[Rr]$")
+R_TEST_FILE_RE = re.compile(r"^(?:Code/)?tests/testthat/test[-_][^/]+\.[Rr]$")
 PY_BATCH_SCOPE_RE = re.compile(r"^(?:Code/)?src/.+\.py$", re.IGNORECASE)
 R_BATCH_SCOPE_RE = re.compile(r"^(?:Code/)?(?:_targets\.r|R/.+\.r)$", re.IGNORECASE)
 PY_PROFILE_SCOPE_RE = re.compile(r"^(?:Code/)?(?:src|tests)/.+\.py$", re.IGNORECASE)
