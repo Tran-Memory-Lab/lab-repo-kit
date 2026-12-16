@@ -418,6 +418,17 @@ def test_pr_test_freeze_python_and_r_positive_negative_and_approval(
 # ---------------------------------------------------------------------------
 
 
+def test_malformed_todo_anchors_are_ownerless(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    anchors = ("", "()", "(D-)", "(D-b)", "(D-12xyz)", "(D-1253B)", "(D-1253 b)", "(someone)")
+    _write(tmp_path, "src/todos.py", "".join(f"# TODO{a}: later\n" for a in anchors))
+    rc, out = _run_guard(tmp_path, capsys=capsys)
+    assert rc == 1
+    flagged = [n for n in range(1, len(anchors) + 1) if f"src/todos.py:{n}: [LQ-SRC-002]" in out]
+    assert flagged == list(range(1, len(anchors) + 1)), out
+
+
 def test_source_machine_paths_and_todos_positive_and_negative(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -427,6 +438,7 @@ def test_source_machine_paths_and_todos_positive_and_negative(
         "# TODO(#123): track migration\n"
         "# TODO(D-045): align schema\n"
         "# TODO(AD-012): verify bounds\n"
+        "# TODO(D-1253b): second record in one pull request (#22)\n"
         'EXAMPLE_MAC = "/Users/example/data/"\n'
         'EXAMPLE_LINUX = "/home/runner/work/"\n'
         'EXAMPLE_WIN = r"C:\\Users\\Public\\data\\"\n'
