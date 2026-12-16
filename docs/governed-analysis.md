@@ -201,8 +201,8 @@ overrides the rule.
 - **GOV-012 Claim parity (GA-010, GA-019; report-only).** `lab-governed parity <repo> <source>...`
   reads manuscript, slide, or abstract sources. A claim marker is a comment of the form
   `% claim: ID`, `// claim: ID`, `# claim: ID`, or `<!-- claim: ID -->`; the ID is read whole
-(letters, digits, `_`, and inner `-` or `.`), so an ID that extends a real one is reported as
-having no card. The repository must hold `governance/claims/`. The checked wording is the
+(letters, digits, `_`, and inner `-` or `.`), so an ID that extends a real one or uses the wrong
+case is reported as having no card. The repository must hold `governance/claims/`. The checked wording is the
   text of the marker's line before the comment, or, if that is empty, the text after it, or, if
   that is empty too, the nearest preceding
   line that holds text other than markers, with any markers removed (so stacked markers all check
