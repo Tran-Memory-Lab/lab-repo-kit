@@ -70,8 +70,9 @@ ANCHORED_TODO_RE = re.compile(
     r"\bTODO\(\s*(?:#\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+|[A-Z]{1,4}-\d+)\s*\)"
 )
 TOL_RATIONALE_RE = re.compile(r"#\s*tol-rationale:\s*\S+", re.IGNORECASE)
+# One suffix letter: a pull request's second decision record is `D-1253b` (#20).
 SPEC_CHANGE_APPROVED_RE = re.compile(
-    r"(?im)^\s*Spec-Change-Approved:\s*(#\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+|[A-Z]{1,6}-\d+|https://\S+)\s*$"
+    r"(?im)^\s*Spec-Change-Approved:\s*(#\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+|[A-Z]{1,6}-\d+[a-z]?|https://\S+)\s*$"
 )
 AUTORELOAD_LINE_RE = re.compile(r"^\s*%{1,2}autoreload\b")
 AUTORELOAD_MAGIC_CALL_RE = re.compile(
