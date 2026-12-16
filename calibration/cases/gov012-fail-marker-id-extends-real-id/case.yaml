@@ -1,0 +1,7 @@
+rule: GOV-012
+expect: fail
+description: The marker cites TOY-C02-OLD, which has no card; it must not be read as TOY-C02.
+base: post_hoc
+command: parity
+sources:
+- abstract.md

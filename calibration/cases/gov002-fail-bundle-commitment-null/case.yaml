@@ -1,0 +1,11 @@
+rule: GOV-002
+expect: fail
+description: "Bundle commitment null but claim commitment TOY-A1 (bundle commitment equals the claim's)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

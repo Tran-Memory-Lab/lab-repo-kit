@@ -1,0 +1,11 @@
+rule: GOV-003
+expect: fail
+description: "Claim seal.sha256 is not the commitment's hash (bundle seal then also differs from the claim's)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

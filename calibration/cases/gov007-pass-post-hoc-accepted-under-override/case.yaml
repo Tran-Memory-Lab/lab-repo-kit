@@ -1,0 +1,5 @@
+rule: GOV-007
+expect: pass
+description: A post-hoc claim accepted under a GOV-004 override, with every specification supporting the
+  declared direction.
+base: post_hoc

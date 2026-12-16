@@ -1,0 +1,12 @@
+rule: GOV-009
+expect: fail
+description: "Manifest names session_info.txt which is absent."
+base: prospective
+delete: ["governance/bundles/run-01/session_info.txt"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

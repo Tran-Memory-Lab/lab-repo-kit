@@ -1,0 +1,4 @@
+rule: GOV-009
+expect: fail
+description: "Manifest has ci_fast_mode true (LQ-GA17-001, no fast-CI bundles)."
+base: post_hoc

@@ -1,0 +1,15 @@
+rule: GOV-009
+expect: fail
+description: '`code_commit` is not a SHA; a GOV-009 override must not waive it, since the GOV-003 ancestry
+  check depends on it.'
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

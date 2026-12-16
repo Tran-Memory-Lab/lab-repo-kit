@@ -1,0 +1,11 @@
+rule: GOV-002
+expect: fail
+description: "Prospective claim and bundle name TOY-A9, whose card does not exist."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

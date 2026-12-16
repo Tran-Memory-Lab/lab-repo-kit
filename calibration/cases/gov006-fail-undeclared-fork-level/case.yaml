@@ -1,0 +1,15 @@
+rule: GOV-006
+expect: fail
+description: 'Two of four specifications support; rows at an undeclared `window: medium` level raise the
+  share to 4/6.'
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

@@ -1,0 +1,14 @@
+rule: GOV-009
+expect: fail
+description: A ledger row has one more field than the header (it once crashed the checker).
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

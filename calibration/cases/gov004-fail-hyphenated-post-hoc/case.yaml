@@ -1,0 +1,4 @@
+rule: GOV-004
+expect: fail
+description: "'post-hoc' with hyphen does not contain the literal 'post hoc'."
+base: post_hoc

@@ -1,0 +1,11 @@
+rule: GOV-008
+expect: fail
+description: "k = 20 but the panel file has 19 rows (exactly k rows)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

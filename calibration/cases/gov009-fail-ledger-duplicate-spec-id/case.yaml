@@ -1,0 +1,14 @@
+rule: GOV-009
+expect: fail
+description: Two ledger rows share spec_id `s04`.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

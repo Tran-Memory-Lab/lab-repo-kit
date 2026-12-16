@@ -1,0 +1,11 @@
+rule: GOV-003
+expect: fail
+description: "Commitment edited after sealing: current normalized hash differs from seal.sha256."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

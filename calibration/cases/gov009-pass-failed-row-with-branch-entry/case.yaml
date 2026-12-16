@@ -1,0 +1,11 @@
+rule: GOV-009
+expect: pass
+description: "Failed ledger row s05 has a matching failed_branches entry; the four ok rows still cover every combination."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

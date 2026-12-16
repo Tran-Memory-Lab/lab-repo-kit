@@ -1,0 +1,12 @@
+rule: GOV-008
+expect: fail
+description: "Stochastic analysis whose bundle has seed_panel null."
+base: prospective
+delete: ["governance/bundles/run-01/seed_panel.csv"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

@@ -1,0 +1,6 @@
+rule: GOV-012
+expect: fail
+description: "Marker names TOY-C99, which has no claim card."
+base: post_hoc
+command: parity
+sources: ["paper/main.tex"]

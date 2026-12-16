@@ -1,0 +1,6 @@
+rule: GOV-012
+expect: fail
+description: "Cited claim is deferred, not accepted or qualified."
+base: post_hoc
+command: parity
+sources: ["notes.txt"]

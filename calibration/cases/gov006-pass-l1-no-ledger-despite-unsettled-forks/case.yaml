@@ -1,0 +1,5 @@
+rule: GOV-006
+expect: pass
+description: "Unsettled fork but ladder L1 (< L2): no ledger required."
+base: post_hoc
+delete: ["governance/bundles/run-02/ledger.csv"]

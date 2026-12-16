@@ -1,0 +1,11 @@
+rule: GOV-007
+expect: pass
+description: "3 of 4 rows support and threshold is 0.75: share equals threshold (at least)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

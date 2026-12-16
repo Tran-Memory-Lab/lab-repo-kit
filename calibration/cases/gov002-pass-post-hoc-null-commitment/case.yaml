@@ -1,0 +1,4 @@
+rule: GOV-002
+expect: pass
+description: "Post-hoc claim with commitment null and matching bundle commitment null."
+base: post_hoc

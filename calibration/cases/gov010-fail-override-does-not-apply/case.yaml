@@ -1,0 +1,11 @@
+rule: GOV-010
+expect: fail
+description: "GOV-010 cannot be overridden: a complete override leaves the bad approval finding in place."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

@@ -1,0 +1,11 @@
+rule: GOV-009
+expect: fail
+description: "Required manifest key acceptance_rule_executed is absent (a missing key is GOV-009)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

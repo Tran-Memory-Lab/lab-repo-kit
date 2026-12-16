@@ -1,0 +1,11 @@
+rule: GOV-003
+expect: fail
+description: "seal.commit (claim and bundle agree) names the src commit, not the commit that added the commitment."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

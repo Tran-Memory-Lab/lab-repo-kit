@@ -1,0 +1,14 @@
+rule: GOV-001
+expect: fail
+description: An unsettled fork is named by an integer (it once crashed GOV-006).
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

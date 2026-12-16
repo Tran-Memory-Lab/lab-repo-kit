@@ -1,0 +1,15 @@
+rule: GOV-009
+expect: fail
+description: The declared ledger is missing; a GOV-009 override must not waive it, since GOV-006 and GOV-007
+  depend on it.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

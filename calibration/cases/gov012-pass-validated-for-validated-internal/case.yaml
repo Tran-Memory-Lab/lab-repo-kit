@@ -1,0 +1,13 @@
+rule: GOV-012
+expect: pass
+description: "'validated' used for a validated-internal accepted claim (term equals the ceiling)."
+base: prospective
+command: parity
+sources: ["paper/main.tex"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

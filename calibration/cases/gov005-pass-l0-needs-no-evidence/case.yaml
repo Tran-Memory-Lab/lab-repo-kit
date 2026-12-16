@@ -1,0 +1,4 @@
+rule: GOV-005
+expect: pass
+description: "ladder_level L0 requires no evidence (k >= 1 only); empty ladder_evidence."
+base: post_hoc

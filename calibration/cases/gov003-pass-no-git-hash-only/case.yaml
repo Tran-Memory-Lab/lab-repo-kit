@@ -1,0 +1,4 @@
+rule: GOV-003
+expect: pass
+description: "No git repository: literal commit ids, only the hash comparisons run (note printed, no finding)."
+base: prospective

@@ -1,0 +1,11 @@
+rule: GOV-005
+expect: fail
+description: "Listed L3 evidence path does not exist."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

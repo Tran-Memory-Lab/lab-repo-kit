@@ -1,0 +1,13 @@
+rule: GOV-012
+expect: fail
+description: "'mechanisms' (mechanism*) is never allowed, even for an accepted validated-internal claim."
+base: prospective
+command: parity
+sources: ["paper/main.tex"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

@@ -1,0 +1,4 @@
+rule: GOV-009
+expect: fail
+description: code_commit is 40 hex digits plus a trailing newline; `$` alone would accept it.
+base: post_hoc

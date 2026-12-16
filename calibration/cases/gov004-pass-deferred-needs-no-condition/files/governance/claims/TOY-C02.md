@@ -1,0 +1,27 @@
+---
+schema: claim-card/v1
+id: TOY-C02
+claim_text: The toy score is higher in condition B across the declared specifications.
+provenance: post_hoc
+commitment: null
+direction: positive
+forks:
+  unsettled:
+    window: ["short", "long"]
+stochastic: false
+bundles: [run-02]
+analyst: {agent: analyst-bot, family: alpha}
+reviewer: {agent: reviewer-bot, family: beta}
+state: deferred
+ladder_level: L2
+allowed_language: condition-qualified
+conditions: []
+support_partition: null
+approval: null
+overrides: []
+post_release_errors: []
+history:
+  - {state: unreviewed, by: analyst, on: "2026-01-01"}
+  - {state: deferred, by: reviewer, on: "2026-01-02"}
+---
+Toy claim. Synthetic.

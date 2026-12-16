@@ -1,0 +1,11 @@
+rule: GOV-001
+expect: fail
+description: "run_id run-99 in directory run-01."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

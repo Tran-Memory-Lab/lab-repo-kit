@@ -1,0 +1,14 @@
+rule: GOV-009
+expect: fail
+description: An ok ledger row has `NA` for ci_low (it once switched off the GOV-007 direction check).
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

@@ -1,0 +1,13 @@
+rule: GOV-012
+expect: fail
+description: "'generalizes' needs allowed_language generalization; TOY-C01 is validated-internal."
+base: prospective
+command: parity
+sources: ["paper/main.tex"]
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

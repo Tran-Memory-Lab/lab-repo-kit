@@ -1,0 +1,2 @@
+# Intentional CRLF fixture (GOV-003 seal normalization): keep its bytes and skip whitespace checks.
+calibration/cases/gov003-pass-crlf-working-copy/** -text -whitespace

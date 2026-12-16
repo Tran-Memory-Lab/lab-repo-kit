@@ -1,0 +1,4 @@
+rule: GOV-009
+expect: fail
+description: A config snapshot path holds a NUL byte; the bundle check reports it instead of crashing.
+base: post_hoc

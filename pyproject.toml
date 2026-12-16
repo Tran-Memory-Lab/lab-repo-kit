@@ -3,6 +3,7 @@ name = "lab-repo-kit"
 version = "0.5.0"
 description = "Tran Memory Lab shared validators, raw-data hook, and agent-policy fragments"
 requires-python = ">=3.10"
+dependencies = ["pyyaml>=6"]
 
 [project.scripts]
 lab-raw-data-guard = "lab_repo_kit.raw_data_guard:main"
@@ -11,6 +12,7 @@ lab-check-vendored = "lab_repo_kit.check_vendored:main"
 lab-init-repo = "lab_repo_kit.init_repo:main"
 lab-check-taxonomy = "lab_repo_kit.check_taxonomy:main"
 lab-install-githooks = "lab_repo_kit.install_githooks:main"
+lab-governed = "lab_repo_kit.governed:main"
 
 [dependency-groups]
 dev = ["pytest>=8.0", "ruff>=0.8"]
@@ -21,6 +23,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+lab_repo_kit = ["governance/*.yaml"]
 
 [tool.ruff]
 line-length = 100

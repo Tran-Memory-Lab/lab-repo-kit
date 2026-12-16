@@ -1,0 +1,11 @@
+rule: GOV-001
+expect: pass
+description: "forks.settled may be an empty mapping (schema table)."
+base: prospective
+commits:
+  - message: "seal commitment"
+    paths: ["governance/commitments/TOY-A1.md"]
+  - message: "analysis code"
+    paths: ["src"]
+  - message: "everything else"
+    paths: ["."]

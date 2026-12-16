@@ -1,0 +1,14 @@
+rule: GOV-009
+expect: fail
+description: The seed-panel header repeats `estimate`.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

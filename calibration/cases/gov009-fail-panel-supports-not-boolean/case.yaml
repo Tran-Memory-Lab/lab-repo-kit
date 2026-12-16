@@ -1,0 +1,14 @@
+rule: GOV-009
+expect: fail
+description: A seed-panel row says `yes` for supports instead of true or false.
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .

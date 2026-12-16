@@ -1,0 +1,4 @@
+rule: GOV-004
+expect: fail
+description: "Post-hoc claim set to accepted (history and approval kept consistent)."
+base: post_hoc

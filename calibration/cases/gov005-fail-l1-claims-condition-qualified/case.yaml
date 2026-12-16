@@ -1,0 +1,4 @@
+rule: GOV-005
+expect: fail
+description: "L1 ceiling is exploratory; condition-qualified ranks above it."
+base: post_hoc

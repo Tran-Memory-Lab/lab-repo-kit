@@ -1,0 +1,16 @@
+rule: GOV-003
+expect: pass
+description: The analysis repository is a subdirectory of the git work tree; the seal checks run against
+  the work tree.
+base: prospective
+subdir: analysis
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .
