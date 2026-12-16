@@ -111,6 +111,10 @@ class Finding:
     claim: str | None = None
     overridable: bool = True
 
+    def __post_init__(self) -> None:
+        if self.code in NOT_OVERRIDABLE:
+            object.__setattr__(self, "overridable", False)
+
     def render(self) -> str:
         return f"{self.code} {self.path}: {self.message}"
 
@@ -1253,9 +1257,10 @@ def check_repo(root: Path) -> Report:
 # ---------------------------------------------------------------------------
 
 # The captured token runs to the end of the ID-like text (a hyphen that starts `-->` ends it), so
-# `TOY-C01b` or `TOY-C01-OLD` is read whole and reported as having no card, never cut to `TOY-C01`.
+# `TOY-C01b`, `TOY-C01-OLD`, or a lowercase typo like `toy-c01` is read whole and reported as
+# having no card, never cut to `TOY-C01` or silently skipped.
 MARKER_RE = re.compile(
-    r"(?:(?<!\\)%|//|#|<!--)\s*claim:\s*([A-Z][A-Za-z0-9_]*(?:(?:-(?!->)|\.)[A-Za-z0-9_]+)*)\s*(?:-->)?"
+    r"(?:(?<!\\)%|//|#|<!--)\s*claim:\s*([A-Za-z0-9][A-Za-z0-9_]*(?:(?:-(?!->)|\.)[A-Za-z0-9_]+)*)\s*(?:-->)?"
 )
 LEXICON: tuple[tuple[str, int | None], ...] = (
     ("proves", None),
@@ -1426,6 +1431,11 @@ def _table(rows: list[dict[str, str]]) -> str:
     )
 
 
+def _gfm_cell(value: str) -> str:
+    flat = value.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+    return re.sub(r"(\\*)\|", lambda m: m.group(1) * 2 + r"\|", flat)
+
+
 def render_index(repos: list[tuple[str, Path]]) -> str:
     out = [
         "---",
@@ -1466,10 +1476,19 @@ def render_index(repos: list[tuple[str, Path]]) -> str:
         )
         out.append("|---|---|---|---|---|---|---|")
         for r in rows:
-            out.append(
-                f"| {r['claim']} | {r['state']} | {r['provenance']} | {r['ladder']} | "
-                f"{r['language']} | {r['conditions']} | {r['findings']} |"
-            )
+            cells = [
+                _gfm_cell(r[k])
+                for k in (
+                    "claim",
+                    "state",
+                    "provenance",
+                    "ladder",
+                    "language",
+                    "conditions",
+                    "findings",
+                )
+            ]
+            out.append(f"| {' | '.join(cells)} |")
         out.append("")
     return "\n".join(out).rstrip() + "\n"
 

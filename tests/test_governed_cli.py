@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -174,3 +175,79 @@ def test_readded_commitment_keeps_its_first_seal(repo: Path, capsys: pytest.Capt
     assert f"commit: {original_commit}" in out
     assert f"sha256: {original_sha}" in out
     assert "working copy differs" in err
+
+
+def test_check_json_marks_not_overridable_rules_false(
+    repo: Path, capsys: pytest.CaptureFixture
+) -> None:
+    # GOV-001 (schema)
+    _edit(repo / "governance/claims/TOY-C01.md", "conditions: []", "conditions: [1]")
+    assert governed.main(["check", "--json", str(repo)]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    gov001 = [f for f in payload["findings"] if f["code"] == "GOV-001"]
+    assert gov001 and all(f["overridable"] is False for f in gov001)
+
+    # Restore valid schema and trigger both GOV-010 (not overridable) and GOV-005 (overridable)
+    _edit(repo / "governance/claims/TOY-C01.md", "conditions: [1]", "conditions: []")
+    _edit(
+        repo / "governance/claims/TOY-C01.md",
+        'approval: {by: Lab PI, on: "2026-01-02"}',
+        "approval: null",
+    )
+    _edit(
+        repo / "governance/claims/TOY-C01.md",
+        "allowed_language: validated-internal",
+        "allowed_language: generalization",
+    )
+    assert governed.main(["check", "--json", str(repo)]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    gov010 = [f for f in payload["findings"] if f["code"] == "GOV-010"]
+    gov005 = [f for f in payload["findings"] if f["code"] == "GOV-005"]
+    assert gov010 and all(f["overridable"] is False for f in gov010)
+    assert gov005 and all(f["overridable"] is True for f in gov005)
+    assert governed.Finding("GOV-012", "paper.tex:1", "demo").overridable is False
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_id"),
+    [
+        ("Scores were higher. <!-- claim: toy-c01 -->\n", "toy-c01"),
+        ("Scores were higher. % claim: toy-c01\n", "toy-c01"),
+        ("Scores were higher. // claim: toy-c01\n", "toy-c01"),
+        ("Scores were higher. # claim: toy-c01\n", "toy-c01"),
+        ("Scores were higher. <!-- claim: 01-c01 -->\n", "01-c01"),
+    ],
+)
+def test_parity_flags_lowercase_and_nonstandard_claim_id_typos(
+    repo: Path, text: str, expected_id: str
+) -> None:
+    doc = repo / "draft.md"
+    doc.write_text(text, encoding="utf-8")
+    findings = governed.check_parity(repo, [doc])
+    assert [(f.code, f.claim, "no valid claim card" in f.message) for f in findings] == [
+        ("GOV-012", expected_id, True)
+    ]
+
+
+def test_parity_ignores_capitalized_markdown_claim_heading(repo: Path) -> None:
+    doc = repo / "draft.md"
+    doc.write_text("# Claim: Semantic breadth predicts detail\n", encoding="utf-8")
+    assert governed.check_parity(repo, [doc]) == []
+
+
+def test_render_index_escapes_pipes_and_newlines_in_gfm_cells(repo: Path) -> None:
+    _edit(
+        repo / "governance/claims/TOY-C01.md",
+        "conditions: []",
+        'conditions:\n  - "model A | model B"\n  - "backslash\\\\|pipe"\n  - "line1\\nline2"',
+    )
+    index = governed.render_index([("TOY", repo)])
+    row = next(ln for ln in index.splitlines() if ln.startswith("| TOY-C01 |"))
+    assert r"model A \| model B; backslash\\\|pipe; line1 line2" in row
+    # Every GFM table row must keep exactly 7 columns (8 unescaped pipes).
+    unescaped_pipes = [
+        i
+        for i, ch in enumerate(row)
+        if ch == "|" and (len(row[:i]) - len(row[:i].rstrip("\\"))) % 2 == 0
+    ]
+    assert len(unescaped_pipes) == 8
