@@ -290,6 +290,41 @@ def test_r_testthat_positive_and_negative(
     assert "[LQ-R-TEST-004]" not in out
 
 
+def test_r_testthat_underscore_prefix_is_scanned_and_frozen(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _init_git_repo(tmp_path)
+    _write(
+        repo,
+        "tests/testthat/test_underscore.R",
+        'test_that("clean baseline", {\n  expect_equal(1 + 1, 2)\n})\n',
+    )
+    _write(
+        repo,
+        "tests/testthat/helper_utils.R",
+        "make_x <- function() 1\n",
+    )
+    _commit_all(
+        repo,
+        ["tests/testthat/test_underscore.R", "tests/testthat/helper_utils.R"],
+        "baseline",
+    )
+
+    rc, out = _run_guard(repo, capsys=capsys)
+    assert rc == 0, out
+
+    _write(
+        repo,
+        "tests/testthat/test_underscore.R",
+        'test_that("clean baseline", {\n  x <- 1 + 1\n})\n',
+    )
+    rc, out = _run_guard(repo, ["--base", "HEAD"], capsys=capsys)
+    assert rc == 1
+    assert "tests/testthat/test_underscore.R:1: [LQ-R-TEST-001]" in out
+    assert "tests/testthat/test_underscore.R:1: [LQ-DIFF-002]" in out
+    assert "helper_utils.R" not in out
+
+
 # ---------------------------------------------------------------------------
 # 3. PR test-tampering freeze (--base, BC-006, BC-023)
 # ---------------------------------------------------------------------------
