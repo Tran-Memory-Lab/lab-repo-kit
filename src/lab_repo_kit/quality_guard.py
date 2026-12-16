@@ -72,9 +72,27 @@ ANCHORED_TODO_RE = re.compile(
     r"\bTODO\(\s*(?:#\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+|[A-Z]{1,4}-\d+[a-z]?)\s*\)"
 )
 TOL_RATIONALE_RE = re.compile(r"#\s*tol-rationale:\s*\S+", re.IGNORECASE)
+# One line of a PR description or commit message. A link must name a GitHub issue, pull request or
+# decision record (#24). `[^\S\r]` keeps an empty marker from taking an ID from a later line.
 SPEC_CHANGE_APPROVED_RE = re.compile(
-    r"(?im)^\s*Spec-Change-Approved:\s*(#\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+|[A-Z]{1,6}-\d+[a-z]?|https://\S+)\s*$"
+    r"""^\s*Spec-Change-Approved:[^\S\r]*
+    (
+        \#\d+
+        | [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\#\d+
+        | [A-Z]{1,6}-\d+[a-z]?
+        | https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/
+          (?:
+              (?:issues|pull)/\d+(?:[/?\#][^\s<>]*)?
+              | blob/[^\s<>?\#]+/docs/decisions/[^\s<>?\#]+\.md(?:[?\#][^\s<>]*)?
+          )
+    )\s*$""",
+    re.IGNORECASE | re.VERBOSE,
 )
+# Markdown that hides or quotes text. A fence may open inside a list item.
+FENCE_OPEN_RE = re.compile(
+    r"^(?P<indent>[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)(?P<fence>`{3,}(?!.*`)|~{3,})"
+)
+CODE_SPAN_OR_COMMENT_RE = re.compile(r"(?P<ticks>(?<!`)`+(?!`)).*?(?<!`)(?P=ticks)(?!`)|<!--")
 AUTORELOAD_LINE_RE = re.compile(r"^\s*%{1,2}autoreload\b")
 AUTORELOAD_MAGIC_CALL_RE = re.compile(
     r"""\b(?:run_line_magic|magic)\s*\(\s*['"]autoreload['"]""",
@@ -1940,28 +1958,68 @@ def _run_git(repo_root: Path, args: Sequence[str]) -> subprocess.CompletedProces
     )
 
 
+def _comment_stays_open(line: str, *, in_comment: bool, closes_later: bool) -> bool:
+    """Return whether an HTML comment is still open at the end of `line`."""
+    pos = 0
+    while True:
+        if in_comment:
+            end = line.find("-->", pos)
+            if end < 0:
+                return True
+            in_comment, pos = False, end + 3
+        m = CODE_SPAN_OR_COMMENT_RE.search(line, pos)
+        while m and m.group() != "<!--":
+            m = CODE_SPAN_OR_COMMENT_RE.search(line, m.end())
+        if m is None:
+            return False
+        # An opener that nothing closes hides the rest only when it starts the line, as on GitHub.
+        starts_line = m.start() <= 3 and not line[: m.start()].strip(" ")
+        if line.find("-->", m.start() + 2) < 0 and not closes_later and not starts_line:
+            return False
+        in_comment, pos = True, m.start() + 2
+
+
+def _find_approval(text: str) -> str | None:
+    """Return the ID or link on the first approval line outside HTML comments and code fences."""
+    lines = text.split("\n")
+    last_close = max((i for i, line in enumerate(lines) if "-->" in line), default=-1)
+    in_comment = False
+    fence_close_re: re.Pattern[str] | None = None
+    for idx, line in enumerate(lines):
+        if fence_close_re is not None:
+            if fence_close_re.match(line.expandtabs(4)):
+                fence_close_re = None
+            continue
+        if not in_comment:
+            if m := SPEC_CHANGE_APPROVED_RE.match(line):
+                return m.group(1)
+            if m := FENCE_OPEN_RE.match(line):
+                fence = m.group("fence")
+                max_indent = max(3, len(m.group("indent").expandtabs(4)))
+                fence_close_re = re.compile(
+                    rf"^ {{0,{max_indent}}}{re.escape(fence[0])}{{{len(fence)},}}\s*$"
+                )
+                continue
+        in_comment = _comment_stays_open(line, in_comment=in_comment, closes_later=last_close > idx)
+    return None
+
+
 def _has_spec_change_approval(
     repo_root: Path,
     base_ref: str,
     head_ref: str | None,
     pr_body: str | None,
 ) -> str | None:
-    if pr_body:
-        m = SPEC_CHANGE_APPROVED_RE.search(pr_body)
-        if m:
-            return m.group(1)
-    env_body = os.environ.get("LAB_PR_BODY", "")
-    if env_body:
-        m = SPEC_CHANGE_APPROVED_RE.search(env_body)
-        if m:
-            return m.group(1)
+    for body in (pr_body, os.environ.get("LAB_PR_BODY")):
+        if body and (approval := _find_approval(body)):
+            return approval
     rev_range = f"{base_ref}..{head_ref or 'HEAD'}"
-    proc = _run_git(repo_root, ["log", "--format=%B", rev_range])
+    # NUL-separated, so an unclosed fence or comment cannot reach into the next message.
+    proc = _run_git(repo_root, ["log", "-z", "--format=%B", rev_range])
     if proc.returncode == 0:
-        log_text = proc.stdout.decode("utf-8", errors="replace")
-        m = SPEC_CHANGE_APPROVED_RE.search(log_text)
-        if m:
-            return m.group(1)
+        for message in proc.stdout.decode("utf-8", errors="replace").split("\0"):
+            if approval := _find_approval(message):
+                return approval
     return None
 
 

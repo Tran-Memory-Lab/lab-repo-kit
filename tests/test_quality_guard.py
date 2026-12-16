@@ -421,7 +421,17 @@ def test_pr_test_freeze_python_and_r_positive_negative_and_approval(
 def test_malformed_todo_anchors_are_ownerless(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    anchors = ("", "()", "(D-)", "(D-b)", "(D-12xyz)", "(D-1253B)", "(D-1253 b)", "(someone)")
+    anchors = (
+        "",
+        "()",
+        "(D-)",
+        "(D-b)",
+        "(D-12ab)",
+        "(D-12xyz)",
+        "(D-1253B)",
+        "(D-1253 b)",
+        "(someone)",
+    )
     _write(tmp_path, "src/todos.py", "".join(f"# TODO{a}: later\n" for a in anchors))
     rc, out = _run_guard(tmp_path, capsys=capsys)
     assert rc == 1
@@ -944,6 +954,170 @@ def test_pr_freeze_rename_out_diverged_base_tol_count_and_placeholder_approval(
     assert _git(repo, "commit", "--allow-empty", "-m", trailer).returncode == 0
     rc, out = _run_guard(repo, ["--base", "main", "--head", "HEAD"], capsys=capsys)
     assert rc == 0, out
+
+
+@pytest.fixture
+def weakened_repo(tmp_path: Path) -> tuple[Path, str]:
+    """A feature branch that deletes an existing test, and the SHA of that commit."""
+    repo = _init_git_repo(tmp_path)
+    keep = "def test_keep():\n    assert 1 == 1\n"
+    _write(repo, "tests/test_a.py", keep + "\n\ndef test_gone():\n    assert 2 == 2\n")
+    _commit_all(repo, ["tests/test_a.py"], "Base tests")
+    assert _git(repo, "checkout", "-b", "feat/work").returncode == 0
+    _write(repo, "tests/test_a.py", keep)
+    _commit_all(repo, ["tests/test_a.py"], "Delete a test")
+    return repo, _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+
+def _commit_message(repo: Path, message: str) -> None:
+    """Add an empty commit whose message is stored byte for byte."""
+    msg_file = repo.parent / "message.txt"
+    msg_file.write_bytes(message.encode("utf-8"))
+    proc = _git(repo, "commit", "--allow-empty", "--cleanup=verbatim", "-F", str(msg_file))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def _approval_results(
+    weakened: tuple[Path, str],
+    text: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> dict[str, int]:
+    """Exit code of the freeze check with `text` in each approval source, LF and CRLF."""
+    repo, weakened_sha = weakened
+    base = ["--base", "main", "--head", "HEAD"]
+    results = {}
+    for ending, newline in (("lf", "\n"), ("crlf", "\r\n")):
+        body = text.replace("\n", newline)
+
+        rc, out = _run_guard(repo, [*base, "--pr-body", body], capsys=capsys)
+        results[f"--pr-body {ending}"] = rc
+        assert ("[LQ-DIFF-001]" in out) == (rc == 1), out
+
+        body_file = repo.parent / "body.md"
+        body_file.write_bytes(body.encode("utf-8"))
+        results[f"--pr-body-file {ending}"], _ = _run_guard(
+            repo, [*base, "--pr-body-file", str(body_file)], capsys=capsys
+        )
+
+        monkeypatch.setenv("LAB_PR_BODY", body)
+        results[f"LAB_PR_BODY {ending}"], _ = _run_guard(repo, base, capsys=capsys)
+        monkeypatch.delenv("LAB_PR_BODY")
+
+        _commit_message(repo, f"Subject{newline}{newline}{body}{newline}")
+        results[f"commit {ending}"], _ = _run_guard(repo, base, capsys=capsys)
+        assert _git(repo, "reset", "--hard", weakened_sha).returncode == 0
+    return results
+
+
+_GH = "https://github.com/Tran-Memory-Lab/lab-repo-kit"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Every ID form.
+        "Spec-Change-Approved: D-045",
+        "Spec-Change-Approved: D-1253b",
+        "Spec-Change-Approved: #12",
+        "Spec-Change-Approved: Tran-Memory-Lab/lab-repo-kit#12",
+        # GitHub issue, pull request and decision-record links.
+        f"Spec-Change-Approved: {_GH}/issues/24",
+        f"Spec-Change-Approved: {_GH}/issues/24#issuecomment-123456",
+        f"Spec-Change-Approved: {_GH}/pull/23",
+        f"Spec-Change-Approved: {_GH}/pull/23/files",
+        f"Spec-Change-Approved: {_GH}/blob/main/docs/decisions/D-2213-quality-guard.md",
+        f"Spec-Change-Approved: {_GH}/blob/feat/x/docs/decisions/D-2213-quality-guard.md#why",
+        # Spacing.
+        "Intro.\n\n  spec-change-approved:D-045  \n\nOutro.",
+        # A real line beside quoted text that has ended, or that never started.
+        "<!-- note -->\nSpec-Change-Approved: D-045",
+        "<!--\nnote\n```\n-->\nSpec-Change-Approved: D-045",
+        "```\ncode\n```\nSpec-Change-Approved: D-045",
+        "~~~\n<!--\n~~~\nSpec-Change-Approved: D-045",
+        "- Example:\n\n\t```\n\tcode\n\t```\n\nSpec-Change-Approved: D-045",
+        "```inline``` text\nSpec-Change-Approved: D-045",
+        "Drop the `<!--` opener.\nSpec-Change-Approved: D-045\n<!-- later -->",
+        "Drop a stray <!-- opener.\n\nSpec-Change-Approved: D-045",
+        "Spec-Change-Approved:\n\nSpec-Change-Approved: D-045",
+    ],
+)
+def test_real_approvals_count_from_every_source(
+    weakened_repo: tuple[Path, str],
+    text: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    results = _approval_results(weakened_repo, text, monkeypatch, capsys)
+    assert set(results.values()) == {0}, results
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Links that name no issue, pull request or decision record.
+        "Spec-Change-Approved: https://<id>",
+        "Spec-Change-Approved: https://example.com/approval",
+        "Spec-Change-Approved: https://github.com.example.com/o/r/issues/24",
+        f"Spec-Change-Approved: {_GH}",
+        f"Spec-Change-Approved: {_GH}/issues",
+        f"Spec-Change-Approved: {_GH}/issues/<id>",
+        f"Spec-Change-Approved: {_GH}/issues/24abc",
+        f"Spec-Change-Approved: {_GH}/commit/ff058d2",
+        f"Spec-Change-Approved: {_GH}/blob/main/README.md",
+        f"Spec-Change-Approved: {_GH}/blob/main/README.md#/docs/decisions/D-1.md",
+        f"Spec-Change-Approved: {_GH}/blob/main/docs/decisions/",
+        "Spec-Change-Approved: https://github.com/<owner>/<repo>/pull/1",
+        # Inside an HTML comment.
+        "<!--\nSpec-Change-Approved: D-045\n-->",
+        "Text <!-- example:\n\nSpec-Change-Approved: D-045\n\n-->",
+        "<!-- a --> <!-- b\nSpec-Change-Approved: D-045\n-->",
+        "<!--\n```\n```\nSpec-Change-Approved: D-045\n-->",
+        "<!-- never closed\nSpec-Change-Approved: D-045",
+        # Inside a code fence.
+        "```\nSpec-Change-Approved: D-045\n```",
+        "~~~text\nSpec-Change-Approved: D-045\n~~~",
+        "````\n```\nSpec-Change-Approved: D-045\n````",
+        "```\n~~~\nSpec-Change-Approved: D-045\n```",
+        "```\n``` not a closer\nSpec-Change-Approved: D-045\n```",
+        "- Example:\n\n  ```\n  Spec-Change-Approved: D-045\n  ```",
+        "1. ```\n   Spec-Change-Approved: D-045\n   ```",
+        "```\nSpec-Change-Approved: D-045",
+        # An empty marker with an ID further down.
+        "Spec-Change-Approved:\nD-12",
+        "Spec-Change-Approved: \n\n#12",
+    ],
+)
+def test_text_that_only_looks_like_an_approval_is_refused(
+    weakened_repo: tuple[Path, str],
+    text: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    results = _approval_results(weakened_repo, text, monkeypatch, capsys)
+    assert set(results.values()) == {1}, results
+
+
+def test_each_commit_message_is_read_on_its_own(
+    weakened_repo: tuple[Path, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, weakened_sha = weakened_repo
+    base = ["--base", "main", "--head", "HEAD"]
+
+    # An unclosed fence or comment in a newer message does not hide an older real trailer.
+    _commit_message(repo, "Approve\n\nSpec-Change-Approved: D-045\n")
+    _commit_message(repo, "Newer\n\n```\nunclosed\n")
+    _commit_message(repo, "Newest\n\n<!-- unclosed\n")
+    rc, out = _run_guard(repo, base, capsys=capsys)
+    assert rc == 0, out
+
+    # An empty marker does not pick up the subject of the next message.
+    assert _git(repo, "reset", "--hard", weakened_sha).returncode == 0
+    _commit_message(repo, "D-12\n")
+    _commit_message(repo, "Empty\n\nSpec-Change-Approved:\n")
+    rc, out = _run_guard(repo, base, capsys=capsys)
+    assert rc == 1
+    assert "[LQ-DIFF-001]" in out
 
 
 def test_ruff_preset_excludes_installed_githooks_and_vendored_dirs(tmp_path: Path) -> None:
