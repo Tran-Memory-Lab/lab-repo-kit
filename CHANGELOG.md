@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.6.0 — 2026-12-15
 
 - New `lab-governed` (`lab_repo_kit.governed:main`), the deterministic checker for the Governed
-  Analysis Workflow (`GA-015`, `GA-030`–`GA-036`): commitment cards sealed by their adding commit
+  Analysis Workflow (`GA-015`, `GA-030`–`GA-037`): commitment cards sealed by their adding commit
   plus a normalized SHA-256, claim cards with the six claim states, and run bundles. BLOCK rules
   `GOV-001`–`GOV-011` (schema, links, seal, post-hoc cap, ladder ceiling, multiverse coverage,
   Table 2 state rule and support partition, seed panel, bundle completeness and hashes reusing
@@ -26,10 +26,15 @@
   ledger or seed panel, and an override that must not waive repeated rows). A cross-family (Gemini) review added 5
   (a marker ID that extends a real one, a declared ledger with no rows, a trailing newline in
   `code_commit`, a NUL byte in a config path, an oversized seed) and CLI tests for re-added
-  commitments, mis-named card copies, stacked markers, and `parity` outside a governed repository. `calibration/reviewer/` holds 11 blind
-  reviewer scenarios, their expected states, a scorer, and the first baseline run.
+  commitments, mis-named card copies, stacked markers, and `parity` outside a governed repository.
+  `calibration/reviewer/` holds 11 blind reviewer scenarios, their expected states, a scorer, and
+  two blind baselines (`Claude Opus 5.5` high: 8/11 exact, 10/11 acceptable; `Gemini 4 Neon` high
+  with the `GA-037` `deferred`/`blocked` clarification: 9/11 exact, 11/11 acceptable; 0/5 false
+  accepts and 0/5 false blocks on both).
 - First runtime dependency: `pyyaml>=6`, used only by `lab-governed`; the hook-copied guards stay
   stdlib-only.
+- No change to `policy/lab-policy.md`. Consumers bump their pins and `.lab-repo-kit/VERSION`
+  together, as before.
 
 ## v0.5.0 — 2026-12-15
 
