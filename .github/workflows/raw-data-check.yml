@@ -1,6 +1,6 @@
 # Reusable workflow. Call it at an immutable tag and pass the same tag as kit-ref:
-#   uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/raw-data-check.yml@v0.7.0
-#   with: { kit-ref: v0.7.0 }
+#   uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/raw-data-check.yml@v0.7.1
+#   with: { kit-ref: v0.7.1 }
 name: raw-data-check
 on:
   workflow_call:
