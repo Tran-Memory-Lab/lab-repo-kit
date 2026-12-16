@@ -963,3 +963,112 @@ def test_r_single_line_lambda_before_assertion_and_triple_colon(
     )
     rc, out = _run_guard(tmp_path, capsys=capsys)
     assert rc == 0, out
+
+
+# ---------------------------------------------------------------------------
+# Configurable scope roots (#17)
+# ---------------------------------------------------------------------------
+
+_NON_SRC_SOURCE = 'DATA_DIR = "/Users/researcher_lab/SYN001/"\n'
+_NON_SRC_TEST = (
+    'FIXTURE_HOME = "/Users/researcher_lab/SYN002/"\n'
+    "\n"
+    "def test_nothing_checked():\n"
+    "    value = 1 + 1\n"
+)
+
+
+def _non_src_layout(root: Path) -> None:
+    _write(root, "tools/x.py", _NON_SRC_SOURCE)
+    _write(root, "tools/tests/test_x.py", _NON_SRC_TEST)
+    _write(root, "curation/tests/test_y.py", _NON_SRC_TEST)
+    _write(root, "curation/y.py", _NON_SRC_SOURCE)
+
+
+def test_non_src_layout_is_flagged_only_when_configured(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _non_src_layout(tmp_path)
+    rc, out = _run_guard(tmp_path, capsys=capsys)
+    assert rc == 0 and out == "", out
+
+    _write(
+        tmp_path,
+        ".lab-quality-ratchet.json",
+        json.dumps({"scope": {"source_roots": ["tools"], "test_roots": ["curation/tests/"]}}),
+    )
+    rc, out = _run_guard(tmp_path, capsys=capsys)
+    assert rc == 1
+    assert "tools/x.py:1: [LQ-SRC-001]" in out, out
+    assert "tools/tests/test_x.py:3: [LQ-PY-TEST-001]" in out, out
+    assert "curation/tests/test_y.py:3: [LQ-PY-TEST-001]" in out, out
+    # A test file gets the test checks, not the source home-path check, and
+    # source outside the configured roots stays out of scope.
+    assert "test_x.py:1: [LQ-SRC-001]" not in out, out
+    assert "test_y.py:1: [LQ-SRC-001]" not in out, out
+    assert "curation/y.py" not in out, out
+
+
+def test_default_scope_is_unchanged_by_an_empty_scope_object(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _non_src_layout(tmp_path)
+    _write(tmp_path, "src/pkg/a.py", _NON_SRC_SOURCE)
+    _write(tmp_path, "tests/test_a.py", _NON_SRC_TEST)
+    rc_default, out_default = _run_guard(tmp_path, capsys=capsys)
+    _write(
+        tmp_path,
+        ".lab-quality-ratchet.json",
+        json.dumps({"scope": {"source_roots": [], "test_roots": []}}),
+    )
+    rc_empty, out_empty = _run_guard(tmp_path, capsys=capsys)
+    assert (rc_default, out_default) == (rc_empty, out_empty)
+    assert "src/pkg/a.py:1: [LQ-SRC-001]" in out_default
+    assert "tests/test_a.py:3: [LQ-PY-TEST-001]" in out_default
+    assert "tools/" not in out_default and "curation/" not in out_default
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        {"source_root": ["tools"]},
+        {"source_roots": "tools"},
+        {"source_roots": ["/abs/tools"]},
+        {"source_roots": ["../tools"]},
+        {"source_roots": ["tools/*"]},
+        {"source_roots": [""]},
+        {"test_roots": [3]},
+        ["tools"],
+    ],
+)
+def test_invalid_scope_config_is_an_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], scope: object
+) -> None:
+    _write(tmp_path, ".lab-quality-ratchet.json", json.dumps({"scope": scope}))
+    rc, out = _run_guard(tmp_path, capsys=capsys)
+    assert rc == 2, out
+    assert "scope" in out, out
+
+
+def test_pr_test_freeze_follows_configured_test_roots(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _init_git_repo(tmp_path)
+    _write(
+        repo,
+        "tools/test_z.py",
+        "def test_z():\n    assert 1 + 1 == 2\n",
+    )
+    _commit_all(repo, ["tools/test_z.py"], "add tool test")
+    base = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    assert _git(repo, "rm", "-q", "tools/test_z.py").returncode == 0
+    proc = _git(repo, "commit", "-m", "drop tool test")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+    rc, out = _run_guard(repo, ["--base", base], capsys=capsys)
+    assert "LQ-DIFF-001" not in out, out
+
+    _write(repo, ".lab-quality-ratchet.json", json.dumps({"scope": {"source_roots": ["tools"]}}))
+    rc, out = _run_guard(repo, ["--base", base], capsys=capsys)
+    assert rc == 1
+    assert "tools/test_z.py:1: [LQ-DIFF-001]" in out, out

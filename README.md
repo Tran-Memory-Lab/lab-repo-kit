@@ -113,6 +113,31 @@ unopened binary formats, identifiers in free text or unlisted column names, and 
 committed with `--no-verify`. On GitHub Free, CI on private repositories reports failures but
 cannot block a merge. These are guardrails; reviewers still have to look.
 
+### Quality-guard scope and ratchet file
+
+`lab-quality-guard` reads `<repo>/.lab-quality-ratchet.json` (or `--ratchet PATH`) in both the
+pre-commit hook and `quality-check.yml`. Out of the box it scans the pipeline layout: source
+checks under `src/`, `R/`, `reports/`, `_targets.R` and `configs/*.toml`, and Python test checks
+under a root `tests/`. A repository with another layout adds roots under `scope`:
+
+```json
+{
+  "python_skips": 0,
+  "scope": {
+    "source_roots": ["tools", "curation/scripts"],
+    "test_roots": ["curation/tests"]
+  }
+}
+```
+
+- Roots are repository-relative directories, with no globs or `..`. They add to the built-in
+  scopes and never replace them, so a repository without `scope` is scanned exactly as before.
+- Under `source_roots`, `.py`, `.R`, `.qmd` and `.Rmd` files get the source checks (home paths,
+  `TODO(#N)`, autoreload, batch calls and `@profile`). Files named `test_*.py` or `*_test.py`
+  there get the Python test checks instead, and the PR test freeze (`--base`) covers them.
+- Under `test_roots`, only the Python test checks apply.
+- An unknown key or a malformed root makes the guard exit 2.
+
 ## Repository layout
 
 | Path | Role |
