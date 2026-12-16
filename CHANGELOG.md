@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.7.0 — 2026-12-16
+
+- `lab-quality-guard` scope roots are configurable (#17, PR #18). An optional `scope` object in
+  `.lab-quality-ratchet.json` adds `source_roots` and `test_roots` beside the built-in pipeline
+  scopes (`src/`, `R/`, `reports/`, root `tests/`), so a non-pipeline layout such as
+  object-location's `tools/` and `curation/` can be scanned. Under a source root, `.py`, `.R`,
+  `.qmd` and `.Rmd` files get the source checks (LQ-SRC-001/002, autoreload, batch calls,
+  `@profile`), and `test_*.py` / `*_test.py` files get the Python test checks and the `--base` test
+  freeze instead. Unknown keys and malformed roots exit 2. The configuration lives in the ratchet
+  file because the pre-commit hook and `quality-check.yml` both already load it.
+- A repository with no `scope` is scanned exactly as under v0.6.1. `lab-raw-data-guard` and the
+  reusable workflows are unchanged apart from their version pins.
+
 ## v0.6.1 — 2026-12-16
 
 - `lab-governed` patch release closing three minor items from the PR #12 review (PR #15):
