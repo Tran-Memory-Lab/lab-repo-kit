@@ -60,6 +60,10 @@ PY_BATCH_SCOPE_RE = re.compile(r"^(?:Code/)?src/.+\.py$", re.IGNORECASE)
 R_BATCH_SCOPE_RE = re.compile(r"^(?:Code/)?(?:_targets\.r|R/.+\.r)$", re.IGNORECASE)
 PY_PROFILE_SCOPE_RE = re.compile(r"^(?:Code/)?(?:src|tests)/.+\.py$", re.IGNORECASE)
 QMD_RMD_RE = re.compile(r"\.(?:qmd|rmd)$", re.IGNORECASE)
+# Used only under repository-configured scope roots (`scope` in the ratchet file, #17).
+PY_TEST_NAME_RE = re.compile(r"^(?:test_[^/]+|[^/]+_test)\.py$")
+SOURCE_EXT_RE = re.compile(r"\.(?:py|r|qmd|rmd)$", re.IGNORECASE)
+SCOPE_KEYS: tuple[str, ...] = ("source_roots", "test_roots")
 
 TODO_WORD_RE = re.compile(r"\bTODO\b")
 ANCHORED_TODO_RE = re.compile(
@@ -139,12 +143,67 @@ class Finding:
 
 
 @dataclass(frozen=True)
+class QualityScope:
+    """Extra scan roots a repository declares beside the built-in pipeline layout.
+
+    Roots only add to the built-in scopes (`src/`, `R/`, `reports/`, root
+    `tests/`), so an empty scope behaves exactly like the built-in patterns.
+    Under `source_roots`, `.py`/`.R`/`.qmd`/`.Rmd` files get the source checks
+    and `test_*.py`/`*_test.py` files get the Python test checks instead. Under
+    `test_roots`, only the test checks apply.
+    """
+
+    source_roots: tuple[str, ...] = ()
+    test_roots: tuple[str, ...] = ()
+
+    @staticmethod
+    def _under(rel_posix: str, roots: Sequence[str]) -> bool:
+        return any(rel_posix.startswith(f"{root}/") for root in roots)
+
+    def is_py_test(self, rel_posix: str) -> bool:
+        if PY_TEST_FILE_RE.match(rel_posix):
+            return True
+        return self._under(rel_posix, (*self.source_roots, *self.test_roots)) and bool(
+            PY_TEST_NAME_RE.match(posixpath.basename(rel_posix))
+        )
+
+    def _in_source_roots(self, rel_posix: str) -> bool:
+        return self._under(rel_posix, self.source_roots) and not self.is_py_test(rel_posix)
+
+    def is_source(self, rel_posix: str) -> bool:
+        if SOURCE_CODE_SCOPE_RE.match(rel_posix):
+            return True
+        return bool(SOURCE_EXT_RE.search(rel_posix)) and self._in_source_roots(rel_posix)
+
+    def is_py_batch(self, rel_posix: str) -> bool:
+        if PY_BATCH_SCOPE_RE.match(rel_posix):
+            return True
+        return rel_posix.lower().endswith(".py") and self._in_source_roots(rel_posix)
+
+    def is_py_profile(self, rel_posix: str) -> bool:
+        if PY_PROFILE_SCOPE_RE.match(rel_posix):
+            return True
+        return rel_posix.lower().endswith(".py") and (
+            self._in_source_roots(rel_posix) or self.is_py_test(rel_posix)
+        )
+
+    def is_r_batch(self, rel_posix: str) -> bool:
+        if R_BATCH_SCOPE_RE.match(rel_posix):
+            return True
+        return rel_posix.lower().endswith(".r") and self._in_source_roots(rel_posix)
+
+
+DEFAULT_SCOPE = QualityScope()
+
+
+@dataclass(frozen=True)
 class QualityRatchet:
     """Repository ratchet baseline loaded from ``.lab-quality-ratchet.json``."""
 
     python_skips: int = 0
     r_skips: int = 0
     assertion_helper_prefixes: tuple[str, ...] = DEFAULT_ASSERT_HELPER_PREFIXES
+    scope: QualityScope = DEFAULT_SCOPE
 
 
 @dataclass(frozen=True)
@@ -231,7 +290,45 @@ def load_ratchet(
         python_skips=py_skips,
         r_skips=r_skips,
         assertion_helper_prefixes=prefixes,
+        scope=_parse_scope(data.get("scope"), target),
     )
+
+
+def _parse_scope(raw: object, source: Path) -> QualityScope:
+    """Validate the ratchet file's optional `scope` object (#17)."""
+    if raw is None:
+        return DEFAULT_SCOPE
+    if not isinstance(raw, dict):
+        raise TypeError(f"Ratchet field `scope` in {source} must be a JSON object.")
+    unknown = sorted(set(raw) - set(SCOPE_KEYS))
+    if unknown:
+        raise ValueError(
+            f"Ratchet field `scope` in {source} has unknown key(s) {unknown}; "
+            f"allowed: {list(SCOPE_KEYS)}."
+        )
+    parsed: dict[str, tuple[str, ...]] = {}
+    for key in SCOPE_KEYS:
+        roots = raw.get(key, [])
+        if not isinstance(roots, list):
+            raise TypeError(f"Ratchet field `scope.{key}` in {source} must be a list.")
+        cleaned: list[str] = []
+        for root in roots:
+            norm = root.strip().removeprefix("./").rstrip("/") if isinstance(root, str) else ""
+            if (
+                not norm
+                or norm.startswith("/")
+                or "\\" in norm
+                or ".." in norm.split("/")
+                or any(ch in norm for ch in "*?[")
+            ):
+                raise ValueError(
+                    f"Ratchet field `scope.{key}` in {source} must list repository-relative "
+                    f"directories without globs or `..`; got {root!r}."
+                )
+            if norm not in cleaned:
+                cleaned.append(norm)
+        parsed[key] = tuple(cleaned)
+    return QualityScope(**parsed)
 
 
 def _merge_prefixes(base: Sequence[str], extra: Sequence[str]) -> tuple[str, ...]:
@@ -1495,11 +1592,13 @@ def _find_unquoted_hash(line: str) -> int:
     return -1
 
 
-def scan_python_batch_and_profile(rel_posix: str, text: str) -> list[Finding]:
+def scan_python_batch_and_profile(
+    rel_posix: str, text: str, *, scope: QualityScope = DEFAULT_SCOPE
+) -> list[Finding]:
     """Reject blocking interactive calls in `src/` (`BC-036`) and `@profile` in `src/`/`tests/` (`BC-042`)."""
-    check_batch = bool(PY_BATCH_SCOPE_RE.match(rel_posix))
-    check_profile = bool(PY_PROFILE_SCOPE_RE.match(rel_posix))
-    check_autoreload = bool(SOURCE_CODE_SCOPE_RE.match(rel_posix))
+    check_batch = scope.is_py_batch(rel_posix)
+    check_profile = scope.is_py_profile(rel_posix)
+    check_autoreload = scope.is_source(rel_posix)
     if not (check_batch or check_profile or check_autoreload):
         return []
 
@@ -1582,9 +1681,11 @@ def scan_python_batch_and_profile(rel_posix: str, text: str) -> list[Finding]:
     return findings
 
 
-def scan_r_batch_hygiene(rel_posix: str, text: str) -> list[Finding]:
+def scan_r_batch_hygiene(
+    rel_posix: str, text: str, *, scope: QualityScope = DEFAULT_SCOPE
+) -> list[Finding]:
     """Reject blocking interactive calls (`View`, `browser`, `readline`) in `R/` and `_targets.R` (`BC-036`)."""
-    if not R_BATCH_SCOPE_RE.match(rel_posix):
+    if not scope.is_r_batch(rel_posix):
         return []
     tokens, _, _ = tokenize_r(text)
     findings: list[Finding] = []
@@ -2003,6 +2104,7 @@ def check_pr_test_freeze(
     head_ref: str | None = None,
     pr_body: str | None = None,
     helper_prefixes: Sequence[str] = DEFAULT_ASSERT_HELPER_PREFIXES,
+    scope: QualityScope = DEFAULT_SCOPE,
 ) -> list[Finding]:
     """Fail closed if pre-existing tests were weakened against `base_ref` without approval."""
     effective_base = _resolve_merge_base(repo_root, base_ref, head_ref)
@@ -2033,7 +2135,7 @@ def check_pr_test_freeze(
         new_rel = (path_b if path_b is not None else path_a).replace("\\", "/")
         if _is_fixture_path(old_rel):
             continue
-        is_py = bool(PY_TEST_FILE_RE.match(old_rel))
+        is_py = scope.is_py_test(old_rel)
         is_r = bool(R_TEST_FILE_RE.match(old_rel))
         if not (is_py or is_r):
             continue
@@ -2052,9 +2154,7 @@ def check_pr_test_freeze(
             continue
         if code_letter == "R":
             still_discovered = not _is_fixture_path(new_rel) and (
-                bool(PY_TEST_FILE_RE.match(new_rel))
-                if is_py
-                else bool(R_TEST_FILE_RE.match(new_rel))
+                scope.is_py_test(new_rel) if is_py else bool(R_TEST_FILE_RE.match(new_rel))
             )
             if not still_discovered:
                 findings.append(
@@ -2493,7 +2593,7 @@ def scan_files(
         except OSError:
             continue
 
-        if PY_TEST_FILE_RE.match(rel):
+        if ratchet.scope.is_py_test(rel):
             f_list, s_list = scan_python_test_file(
                 rel, text, helper_prefixes=ratchet.assertion_helper_prefixes
             )
@@ -2506,16 +2606,16 @@ def scan_files(
             findings.extend(f_list)
             r_skips.extend(s_list)
 
-        if SOURCE_CODE_SCOPE_RE.match(rel):
+        if ratchet.scope.is_source(rel):
             findings.extend(scan_source_machine_paths(rel, text))
             findings.extend(scan_ownerless_todos(rel, text))
             if QMD_RMD_RE.search(lower):
                 findings.extend(scan_qmd_autoreload(rel, text))
 
         if lower.endswith(".py"):
-            findings.extend(scan_python_batch_and_profile(rel, text))
+            findings.extend(scan_python_batch_and_profile(rel, text, scope=ratchet.scope))
         elif lower.endswith(".r"):
-            findings.extend(scan_r_batch_hygiene(rel, text))
+            findings.extend(scan_r_batch_hygiene(rel, text, scope=ratchet.scope))
         elif lower.endswith(".ipynb"):
             findings.extend(scan_notebook_file(rel, text))
 
@@ -2673,6 +2773,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 head_ref=args.head,
                 pr_body=pr_body,
                 helper_prefixes=ratchet.assertion_helper_prefixes,
+                scope=ratchet.scope,
             )
         )
 
