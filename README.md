@@ -2,18 +2,18 @@
 
 Versioned shared tooling for Tran Memory Lab repositories: the raw-data hook, tracked `.githooks/`
 installer, validators, reusable CI workflows, and agent-policy text for vendoring. Consuming
-repositories pin a release tag (`v0.5.0`) and update only through an explicit pull request; nothing
+repositories pin a release tag (`v0.6.0`) and update only through an explicit pull request; nothing
 here updates a repository on its own.
 
 This is a **Reusable Package & Tooling** repository. Consumers depend on tagged semantic versions — never point a downstream repository at a floating branch or untagged commit.
 
 ## Installation
 
-Consuming repositories pin the release tag (`v0.5.0`) across their pre-commit configuration, reusable CI workflows, and vendored `.lab-repo-kit/VERSION` stamp. For local development or direct CLI invocation:
+Consuming repositories pin the release tag (`v0.6.0`) across their pre-commit configuration, reusable CI workflows, and vendored `.lab-repo-kit/VERSION` stamp. For local development or direct CLI invocation:
 
 ```bash
 # Install a pinned release tag
-pip install "git+https://github.com/Tran-Memory-Lab/lab-repo-kit.git@v0.5.0"
+pip install "git+https://github.com/Tran-Memory-Lab/lab-repo-kit.git@v0.6.0"
 
 # Local development with uv
 uv sync --locked
@@ -22,7 +22,7 @@ uv run pytest -q
 
 ## Quick start & usage
 
-### Pinned consumption (`v0.5.0`)
+### Pinned consumption (`v0.6.0`)
 
 Keep these four pins equal across every consuming repository:
 
@@ -31,7 +31,7 @@ Keep these four pins equal across every consuming repository:
 ```yaml
 repos:
   - repo: https://github.com/Tran-Memory-Lab/lab-repo-kit
-    rev: v0.5.0
+    rev: v0.6.0
     hooks:
       - id: lab-raw-data-guard
 ```
@@ -58,14 +58,14 @@ name: lab-checks
 on: [pull_request, push]
 jobs:
   raw-data:
-    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/raw-data-check.yml@v0.5.0
-    with: { kit-ref: v0.5.0 }
+    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/raw-data-check.yml@v0.6.0
+    with: { kit-ref: v0.6.0 }
   kit-drift:
-    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/kit-drift.yml@v0.5.0
-    with: { kit-ref: v0.5.0 }
+    uses: Tran-Memory-Lab/lab-repo-kit/.github/workflows/kit-drift.yml@v0.6.0
+    with: { kit-ref: v0.6.0 }
 ```
 
-**4. Vendored policy** — copy `policy/*.md` into `.lab-repo-kit/` and write `0.5.0` to
+**4. Vendored policy** — copy `policy/*.md` into `.lab-repo-kit/` and write `0.6.0` to
 `.lab-repo-kit/VERSION`. Reference `.lab-repo-kit/lab-policy.md` from the repository's
 `AGENTS.md`; do not edit the vendored copy.
 
@@ -128,7 +128,7 @@ cannot block a merge. These are guardrails; reviewers still have to look.
 | `tests/` | Unit and contract test suite (`fixtures/synthetic/` contains synthetic-only test data) |
 | `pyproject.toml` | Package metadata, console script entry points, dev dependency groups, and Ruff configuration |
 | `uv.lock` | Locked environment (runtime `pyyaml`; dev `pytest`, `ruff`) |
-| `VERSION` | Canonical version string (`0.5.0`) |
+| `VERSION` | Canonical version string (`0.6.0`) |
 | `CHANGELOG.md` | Release history and semantic-versioning notes |
 
 ## Development, tests & release policy

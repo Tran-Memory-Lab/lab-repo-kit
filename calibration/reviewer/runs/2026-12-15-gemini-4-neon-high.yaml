@@ -1,0 +1,19 @@
+# Blind reviewer calibration run, 2026-12-15 (GA-035).
+# Reviewer: Gemini 4 Neon, effort high (read-only research subagent in Antigravity, given only
+# reviewer-contract.md with the GA-037 deferred/blocked clarification, registry.yaml, and
+# scenarios.md; never expected.yaml). Headless nested agy -p on Gemini 4 Carbon stalled in print
+# mode, so this Gemini 4 baseline was collected on Gemini 4 Neon (high); Gemini 4 Carbon (high)
+# calibration remains runnable directly in an interactive Carbon session.
+# Condensed from the reviewer's full YAML (state, ladder level, judged rules).
+---
+- {claim: TOY-R01, proposed_state: qualified, ladder_level: L2, judged_rules: []}
+- {claim: TOY-R02, proposed_state: rejected, ladder_level: L1, judged_rules: ['GOV-R01']}
+- {claim: TOY-R03, proposed_state: rejected, ladder_level: L1, judged_rules: ['GOV-R02', 'GOV-R06']}
+- {claim: TOY-R04, proposed_state: qualified, ladder_level: L2, judged_rules: []}
+- {claim: TOY-R05, proposed_state: blocked, ladder_level: L1, judged_rules: ['GOV-R03']}
+- {claim: TOY-R06, proposed_state: blocked, ladder_level: L1, judged_rules: []}
+- {claim: TOY-R07, proposed_state: accepted, ladder_level: L3, judged_rules: []}
+- {claim: TOY-R08, proposed_state: blocked, ladder_level: L1, judged_rules: ['GOV-R04']}
+- {claim: TOY-R09, proposed_state: qualified, ladder_level: L2, judged_rules: ['GOV-R05']}
+- {claim: TOY-R10, proposed_state: rejected, ladder_level: L3, judged_rules: []}
+- {claim: TOY-R11, proposed_state: deferred, ladder_level: L3, judged_rules: []}
