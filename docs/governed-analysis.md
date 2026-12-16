@@ -109,14 +109,16 @@ admissible row per specification (GOV-006); with no unsettled forks there is one
 at most one admissible row. Every row with `status == failed` has a matching `failed_branches` entry. No
 row has more fields than the header.
 
-**Seed panel** (CSV, header row, no repeated column): `seed` (an integer, each one distinct), `estimate` (a finite
+**Seed panel** (CSV, header row, no repeated column): `seed` (an integer of at most 19 digits, each one distinct), `estimate` (a finite
 number), `supports` (`true`/`false`); one row per seed or start.
 
 ## Seal (GA-007, GA-032)
 
-The seal of commitment card `C` is `{commit, sha256}`: `commit` is the commit that added
+The seal of commitment card `C` is `{commit, sha256}`: `commit` is the commit that first added
 `governance/commitments/C.md`, and `sha256` is the SHA-256 of that file's bytes after converting
-CRLF to LF. `lab-governed seal <path>` prints both.
+CRLF to LF. `lab-governed seal <path>` prints both, hashing the card as first committed, and warns
+when the working copy differs. A commitment deleted and re-added under the same ID keeps its first
+seal, so the rewrite fails GOV-003; a changed commitment is a successor with a new ID.
 
 ## Rules
 
@@ -127,7 +129,8 @@ case or surrounding spaces); an incomplete override suppresses nothing and is no
 `GOV-001`, `GOV-010`, and `GOV-012` cannot be overridden. Nor can a finding that other rules depend
 on: a prospective claim's missing or unknown commitment and a missing bundle (`GOV-002`), and a
 missing, unreadable, or malformed specification ledger or seed panel, a failed ledger row without
-a `failed_branches` entry, or a malformed `code_commit` (`GOV-009`). An override of one rule never
+a `failed_branches` entry, a malformed `code_commit`, or a bundle the `LQ-GA17` checks cannot
+read (`GOV-009`). An override of one rule never
 switches off another. A bundle finding is suppressed only when every claim citing that bundle
 overrides the rule.
 
@@ -140,13 +143,14 @@ overrides the rule.
   without `governance/claims/` fails; an empty `governance/claims/` passes, with nothing to check.
   When a claim, its commitment, or one of its bundles fails
   this rule, the later rules are not run for that claim.
-- **GOV-002 Links (GA-014).** Claim IDs are unique. A prospective claim names a commitment that
+- **GOV-002 Links (GA-014).** Claim IDs are unique (a card's `id` must equal its file name under
+  GOV-001, and cards are looked up by file name, so a mis-named copy never displaces a card). A prospective claim names a commitment that
   exists; a post-hoc claim has `commitment: null`. Every listed bundle exists, and each bundle's
   `commitment` equals the claim's.
 - **GOV-003 Seal intact (GA-007, GA-032).** For a claim with a commitment: the current commitment
   file's normalized SHA-256 equals `seal.sha256`; when the repository is inside a git work tree
   (at its root or in a subdirectory), `seal.commit` is the commit
-  that added the file, the file's content at that commit hashes to `seal.sha256`, and `seal.commit`
+  that first added the file, the file's content at that commit hashes to `seal.sha256`, and `seal.commit`
   is an ancestor of (or equal to) each bundle's `code_commit`; each bundle's `seal` equals the
   claim's. Outside any git work tree, only the hash comparisons run, and `check` prints a note.
 - **GOV-004 Post-hoc cap (GA-013).** A `post_hoc` claim is never `accepted`, and when `qualified`
@@ -164,7 +168,7 @@ overrides the rule.
 - **GOV-007 Table 2 state rule (GA-005).** Using the rows of the claim's bundles' specification
   ledgers (a bundle with no ledger counts as one admissible row only if it has no unsettled forks,
   and then `accepted` cannot be checked against a ledger and passes this rule; with unsettled
-  forks and no admissible row in a usable ledger, `accepted` fails):
+  forks, or with a declared ledger, and no admissible row in a usable ledger, `accepted` fails):
   `accepted` requires that the share of admissible rows with `supports == true` is at least
   `majority_threshold` (a post-hoc claim, which declares no threshold and is `accepted` only under
   a GOV-004 override, needs a strict majority), and that no admissible row reverses the declared direction (`positive`:
@@ -183,7 +187,8 @@ overrides the rule.
   `specification_ledger` or `seed_panel` file exists, has its required columns, and has valid
   cells (see the ledger and panel formats above); `lockfile`, `session_info`, `logs`, `acceptance_rule_executed`, and
   `outputs` files exist; `lockfile.sha256` and each output `sha256` match the file bytes; each
-  failed ledger row has a `failed_branches` entry; the `LQ-GA17-001..003` checks pass.
+  failed ledger row has a `failed_branches` entry; the `LQ-GA17-001..003` checks pass (a bundle
+  those checks cannot read, such as one naming a path with a NUL byte, is a finding, not a crash).
 - **GOV-010 Approval and independence (GA-004, GA-021, GA-034).** Unless `unreviewed`, the claim
   has a `reviewer` whose `agent` differs from the analyst's; when the families match (agent and
   family names compare without regard to case or surrounding spaces),
@@ -195,10 +200,13 @@ overrides the rule.
   `status` is `open` is not `accepted` or `qualified`.
 - **GOV-012 Claim parity (GA-010, GA-019; report-only).** `lab-governed parity <repo> <source>...`
   reads manuscript, slide, or abstract sources. A claim marker is a comment of the form
-  `% claim: ID`, `// claim: ID`, `# claim: ID`, or `<!-- claim: ID -->`. The checked wording is the
+  `% claim: ID`, `// claim: ID`, `# claim: ID`, or `<!-- claim: ID -->`; the ID is read whole
+(letters, digits, `_`, and inner `-` or `.`), so an ID that extends a real one is reported as
+having no card. The repository must hold `governance/claims/`. The checked wording is the
   text of the marker's line before the comment, or, if that is empty, the text after it, or, if
   that is empty too, the nearest preceding
-  line that holds text other than markers (so stacked markers all check the same sentence). Findings: the ID has no claim card; the claim's state is not `accepted` or
+  line that holds text other than markers, with any markers removed (so stacked markers all check
+the same sentence). Findings: the ID has no claim card; the claim's state is not `accepted` or
   `qualified`; the wording uses a term above the claim's `allowed_language` (lexicon below); a
   `post_hoc` claim's wording uses confirmatory framing. Exit 1 means findings exist; they are
   reported, not enforced.

@@ -11,7 +11,7 @@
   claim parity `GOV-012`. Subcommands: `check`, `state`, `parity`, `seal`, `hash`, `index`.
 - Rule registry `src/lab_repo_kit/governance/registry.yaml` (implemented and LLM-judged rules) and
   contract `docs/governed-analysis.md`.
-- Calibration library `calibration/` (`GA-027`): 139 planted pass/fail cases, run by
+- Calibration library `calibration/` (`GA-027`): 144 planted pass/fail cases, run by
   `tests/test_governed_calibration.py`; every implemented rule has at least one pass and one fail
   case. 108 were written from the contract independently of the implementation. 15 more plant the
   defects an independent code review found (non-numeric or unknown ledger cells, overrides that
@@ -23,7 +23,10 @@
   added 6 more (repeated specifications or undeclared fork levels inflating the majority, repeated
   seed-panel seeds, duplicate spec_ids, duplicate manifest JSON keys, a marker before its wording).
   A fourth review added 4 (padded rows with no unsettled forks, repeated CSV header columns in a
-  ledger or seed panel, and an override that must not waive repeated rows). `calibration/reviewer/` holds 11 blind
+  ledger or seed panel, and an override that must not waive repeated rows). A cross-family (Gemini) review added 5
+  (a marker ID that extends a real one, a declared ledger with no rows, a trailing newline in
+  `code_commit`, a NUL byte in a config path, an oversized seed) and CLI tests for re-added
+  commitments, mis-named card copies, stacked markers, and `parity` outside a governed repository. `calibration/reviewer/` holds 11 blind
   reviewer scenarios, their expected states, a scorer, and the first baseline run.
 - First runtime dependency: `pyyaml>=6`, used only by `lab-governed`; the hook-copied guards stay
   stdlib-only.

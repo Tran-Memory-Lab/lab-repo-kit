@@ -299,8 +299,10 @@ def _cell_problem(rows: list[dict[str, str]], kind: str) -> str | None:
     key = "spec_id" if kind == "ledger" else "seed"
     seen: set[str] = set()
     for i, r in enumerate(rows, start=2):
-        if kind == "panel" and not re.fullmatch(r"-?\d+", r["seed"]):
-            return f"line {i}: `seed` must be an integer, got `{r['seed']}`"
+        if kind == "panel" and not re.fullmatch(r"-?[0-9]{1,19}", r["seed"]):
+            return (
+                f"line {i}: `seed` must be an integer of at most 19 digits, got `{r['seed'][:40]}`"
+            )
         ident = r[key] if kind == "ledger" else str(int(r["seed"]))
         if not ident:
             return f"line {i}: `{key}` is empty"
@@ -339,7 +341,7 @@ def _schema_commitment(card: Card) -> list[str]:
     d, errs = card.data, []
     if d.get("schema") != COMMITMENT_SCHEMA:
         errs.append(f"`schema` must be `{COMMITMENT_SCHEMA}`")
-    if not (isinstance(d.get("id"), str) and ID_RE.match(d["id"])):
+    if not (isinstance(d.get("id"), str) and ID_RE.fullmatch(d["id"])):
         errs.append("`id` must match ^[A-Z][A-Z0-9]*-[A-Z0-9]+$")
     elif d["id"] != card.path.stem:
         errs.append(f"`id` `{d['id']}` does not match the file name `{card.path.stem}`")
@@ -407,7 +409,7 @@ def _schema_claim(card: Card) -> list[str]:
     d, errs = card.data, []
     if d.get("schema") != CLAIM_SCHEMA:
         errs.append(f"`schema` must be `{CLAIM_SCHEMA}`")
-    if not (isinstance(d.get("id"), str) and ID_RE.match(d["id"])):
+    if not (isinstance(d.get("id"), str) and ID_RE.fullmatch(d["id"])):
         errs.append("`id` must match ^[A-Z][A-Z0-9]*-[A-Z0-9]+$")
     elif d["id"] != card.path.stem:
         errs.append(f"`id` `{d['id']}` does not match the file name `{card.path.stem}`")
@@ -417,7 +419,7 @@ def _schema_claim(card: Card) -> list[str]:
     if prov not in ("prospective", "post_hoc"):
         errs.append("`provenance` must be prospective or post_hoc")
     commitment = d.get("commitment")
-    if commitment is not None and not (isinstance(commitment, str) and ID_RE.match(commitment)):
+    if commitment is not None and not (isinstance(commitment, str) and ID_RE.fullmatch(commitment)):
         errs.append("`commitment` must be a card ID or null")
     seal = d.get("seal")
     if seal is not None and not _valid_seal(seal):
@@ -488,9 +490,9 @@ def _valid_seal(seal: Any) -> bool:
     return (
         isinstance(seal, dict)
         and isinstance(seal.get("commit"), str)
-        and bool(SHA40_RE.match(seal["commit"]))
+        and bool(SHA40_RE.fullmatch(seal["commit"]))
         and isinstance(seal.get("sha256"), str)
-        and bool(SHA64_RE.match(seal["sha256"]))
+        and bool(SHA64_RE.fullmatch(seal["sha256"]))
     )
 
 
@@ -510,7 +512,7 @@ def _schema_bundle(card: Card) -> list[str]:
         errs.append(f"`run_id` must equal the bundle directory name `{card.path.parent.name}`")
     checks: dict[str, tuple[Any, str]] = {
         "commitment": (
-            lambda v: v is None or (isinstance(v, str) and ID_RE.match(v)),
+            lambda v: v is None or (isinstance(v, str) and ID_RE.fullmatch(v)),
             "a card ID or null",
         ),
         "seal": (lambda v: v is None or _valid_seal(v), "{commit, sha256} or null"),
@@ -611,12 +613,9 @@ def _load(root: Path, report: Report) -> None:
                 Finding("GOV-001", card.rel, e, path.stem if kind == "claim" else None)
                 for e in errs
             ]
-            key = card.data.get("id") if isinstance(card.data.get("id"), str) else path.stem
-            if key in store:
-                report.findings.append(
-                    Finding("GOV-002", card.rel, f"duplicate {kind} ID `{key}`", key)
-                )
-            store[key] = card
+            # Keyed by file name: a valid card's `id` equals it (GOV-001), so IDs are unique,
+            # and a card whose `id` names another file can never displace that file's card.
+            store[path.stem] = card
     bundles_dir = gov / "bundles"
     for manifest in (
         sorted(bundles_dir.glob("*/bundle_manifest.json")) if bundles_dir.is_dir() else []
@@ -751,10 +750,13 @@ def _gov003(ctx: _Ctx, report: Report) -> list[Finding]:
         return out
     added = _git(ctx.git, "log", "--diff-filter=A", "--format=%H", "--", rel)
     adding = added.stdout.split() if added.returncode == 0 else []
-    if seal["commit"] not in adding:
+    # The first add is the seal: a commitment deleted and re-added under the same ID is a
+    # rewrite, not a successor (a successor gets a new ID and its own seal).
+    if not adding or seal["commit"] != adding[-1]:
         out.append(
             ctx.f(
-                "GOV-003", f"seal commit {seal['commit'][:12]} is not the commit that added `{rel}`"
+                "GOV-003",
+                f"seal commit {seal['commit'][:12]} is not the commit that first added `{rel}`",
             )
         )
     else:
@@ -769,7 +771,7 @@ def _gov003(ctx: _Ctx, report: Report) -> list[Finding]:
             out.append(ctx.f("GOV-003", "seal hash does not match the commitment as committed"))
     for bundle in ctx.bundles:
         code = bundle.data.get("code_commit")
-        if not (isinstance(code, str) and SHA40_RE.match(code)):
+        if not (isinstance(code, str) and SHA40_RE.fullmatch(code)):
             continue  # GOV-009 reports a malformed code_commit
         anc = _git(ctx.git, "merge-base", "--is-ancestor", seal["commit"], code)
         if anc.returncode != 0:
@@ -893,12 +895,14 @@ def _gov007(ctx: _Ctx, report: Report) -> list[Finding]:
     ok = [r for r in rows if r["status"].lower() == "ok"]
     forks = _unsettled(ctx)
     broken = any(_broken_ledger(b) for b in ctx.bundles)  # GOV-009 owns it; not overridable
-    if d["state"] == "accepted" and forks and not ok and not broken:
+    declared = any(b.data.get("specification_ledger") for b in ctx.bundles)
+    if d["state"] == "accepted" and (forks or declared) and not ok and not broken:
         out.append(
             ctx.f(
                 "GOV-007",
-                "accepted needs admissible specifications over the unsettled forks; "
-                "no bundle has usable ledger rows",
+                "accepted needs admissible specifications"
+                + (" over the unsettled forks" if forks else "")
+                + "; no bundle has usable ledger rows",
             )
         )
     elif d["state"] == "accepted" and rows:
@@ -1041,7 +1045,7 @@ def _bundle_gov009(root: Path, bundle: Card) -> list[Finding]:
     if missing:
         f(f"missing required manifest keys {missing}")
     code = d.get("code_commit")
-    if "code_commit" in d and not (isinstance(code, str) and SHA40_RE.match(code)):
+    if "code_commit" in d and not (isinstance(code, str) and SHA40_RE.fullmatch(code)):
         f("`code_commit` must be a 40-hex commit SHA", overridable=False)
 
     def need(rel: Any, what: str, *, overridable: bool = True) -> Path | None:
@@ -1102,7 +1106,12 @@ def _bundle_gov009(root: Path, bundle: Card) -> list[Finding]:
             _, err = _read_table(target, "panel")
             if err:
                 f(f"seed panel: {err}", overridable=False)
-    for lq in check_ga17_bundles(base, repo_root=root):
+    try:
+        lq_findings = check_ga17_bundles(base, repo_root=root)
+    except (OSError, ValueError) as exc:  # e.g. a NUL byte in a config path
+        f(f"bundle could not be checked ({exc})", overridable=False)
+        lq_findings = []
+    for lq in lq_findings:
         f(f"[{lq.code}] {lq.message}")
     return out
 
@@ -1243,7 +1252,11 @@ def check_repo(root: Path) -> Report:
 # GOV-012: claim parity (report-only)
 # ---------------------------------------------------------------------------
 
-MARKER_RE = re.compile(r"(?:(?<!\\)%|//|#|<!--)\s*claim:\s*([A-Z][A-Z0-9]*-[A-Z0-9]+)\s*(?:-->)?")
+# The captured token runs to the end of the ID-like text (a hyphen that starts `-->` ends it), so
+# `TOY-C01b` or `TOY-C01-OLD` is read whole and reported as having no card, never cut to `TOY-C01`.
+MARKER_RE = re.compile(
+    r"(?:(?<!\\)%|//|#|<!--)\s*claim:\s*([A-Z][A-Za-z0-9_]*(?:(?:-(?!->)|\.)[A-Za-z0-9_]+)*)\s*(?:-->)?"
+)
 LEXICON: tuple[tuple[str, int | None], ...] = (
     ("proves", None),
     ("proven", None),
@@ -1288,8 +1301,12 @@ def check_parity(root: Path, sources: list[Path]) -> list[Finding]:
     """GOV-012: compare wording beside each claim marker with the claim card (report-only)."""
     root = Path(root)
     report = Report()
-    _load(root, report)
     findings: list[Finding] = []
+    if not (root / "governance" / "claims").is_dir():
+        return [
+            Finding("GOV-012", _rel(root, root), "no `governance/claims/` to check markers against")
+        ]
+    _load(root, report)
     for source in sources:
         rel = _rel(root, Path(source))
         try:
@@ -1307,9 +1324,9 @@ def check_parity(root: Path, sources: list[Path]) -> list[Finding]:
                 if not text:
                     text = next(
                         (
-                            ln.strip()
+                            MARKER_RE.sub("", ln).strip()
                             for ln in reversed(lines[: lineno - 1])
-                            if ln.strip() and MARKER_RE.sub("", ln).strip()
+                            if MARKER_RE.sub("", ln).strip()
                         ),
                         "",
                     )
@@ -1514,6 +1531,9 @@ def main(argv: list[str] | None = None) -> int:
             _print_findings(report.findings, report)
         return 1 if report.findings else 0
     if args.cmd == "parity":
+        if not args.repo.is_dir():
+            print(f"error: not a directory: {args.repo}", file=sys.stderr)
+            return 2
         findings = check_parity(args.repo, args.sources)
         _print_findings(findings)
         return 1 if findings else 0
@@ -1522,16 +1542,36 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: not a file: {args.card}", file=sys.stderr)
             return 2
         card = args.card.resolve()
-        print(f"sha256: {seal_sha256(card)}")
-        top = _git(card.parent, "rev-parse", "--show-toplevel")
-        if top.returncode == 0:
-            rel = card.relative_to(Path(top.stdout.strip()).resolve()).as_posix()
-            added = _git(
-                Path(top.stdout.strip()), "log", "--diff-filter=A", "--format=%H", "--", rel
-            )
-            commits = added.stdout.split()
+        current = seal_sha256(card)
+        top = _git_toplevel(card.parent)
+        commits: list[str] = []
+        if top is not None:
+            rel = card.relative_to(top).as_posix()
+            added = _git(top, "log", "--diff-filter=A", "--format=%H", "--", rel)
+            commits = added.stdout.split() if added.returncode == 0 else []
+        if not commits:
+            print(f"sha256: {current}")
+            print("commit: (not committed yet: commit the card to seal it)")
+            return 0
+        first = commits[-1]  # the seal is the first add (GOV-003)
+        shown = subprocess.run(
+            ["git", "-C", str(top), "show", f"{first}:{rel}"],
+            env=_git_env(),
+            capture_output=True,
+            check=False,
+        )
+        sealed = (
+            hashlib.sha256(shown.stdout.replace(b"\r\n", b"\n")).hexdigest()
+            if shown.returncode == 0
+            else current
+        )
+        print(f"sha256: {sealed}")
+        print(f"commit: {first}")
+        if sealed != current:
             print(
-                f"commit: {commits[-1] if commits else '(not committed yet: commit the card to seal it)'}"
+                "warning: the working copy differs from the card as first committed; a sealed "
+                "commitment is immutable (restore it, or seal a successor under a new ID)",
+                file=sys.stderr,
             )
         return 0
     if args.cmd == "hash":

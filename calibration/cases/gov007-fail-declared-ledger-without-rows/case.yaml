@@ -1,0 +1,15 @@
+rule: GOV-007
+expect: fail
+description: 'No unsettled forks and a declared ledger holding only its header: no admissible row, so
+  accepted fails.'
+base: prospective
+commits:
+- message: seal commitment
+  paths:
+  - governance/commitments/TOY-A1.md
+- message: analysis code
+  paths:
+  - src
+- message: everything else
+  paths:
+  - .
