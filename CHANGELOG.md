@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.6.1 — 2026-12-16
+
+- `lab-governed` patch release closing three minor items from the PR #12 review (PR #15):
+  - `Finding.__post_init__` enforces `overridable=False` for `NOT_OVERRIDABLE` rules (`GOV-001`,
+    `GOV-010`, `GOV-012`), so `check --json` and `state --json` accurately serialize
+    `"overridable": false`.
+  - `MARKER_RE` now matches claim markers whose ID starts with any ASCII letter or digit
+    (`[A-Za-z0-9]`), flagging lowercase or nonstandard typos (for example
+    `<!-- claim: toy-c01 -->`) as `GOV-012` no-card findings while preserving capitalized Markdown
+    `# Claim: ...` headings.
+  - `render_index()` escapes `|` (and preceding backslashes before `|`) and flattens line breaks
+    across all seven GFM table columns.
+- No change to `policy/lab-policy.md`. Consumers bump their pins and `.lab-repo-kit/VERSION`
+  together, as before.
+
 ## v0.6.0 — 2026-12-15
 
 - New `lab-governed` (`lab_repo_kit.governed:main`), the deterministic checker for the Governed
