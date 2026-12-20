@@ -453,15 +453,15 @@ if [ -z "$CHECK_SCRIPT" ]; then
     elif [ -f "$REPO_ROOT/.agents/project.toml" ]; then
         if command -v check_orientation.py >/dev/null 2>&1; then
             CHECK_SCRIPT="$(command -v check_orientation.py)"
-        elif [ -f "$HOME/Obsidian vaults/Research/operations/scripts/check_orientation.py" ]; then
-            CHECK_SCRIPT="$HOME/Obsidian vaults/Research/operations/scripts/check_orientation.py"
+        elif [ -f "$HOME/Obsidian vaults/Hippocampus/operations/scripts/check_orientation.py" ]; then
+            CHECK_SCRIPT="$HOME/Obsidian vaults/Hippocampus/operations/scripts/check_orientation.py"
         fi
     fi
 fi
 
 if [ -n "$CHECK_SCRIPT" ] && [ -f "$CHECK_SCRIPT" ]; then
-    if [ -x "$HOME/Obsidian vaults/Research/.venv/bin/python" ] && "$HOME/Obsidian vaults/Research/.venv/bin/python" -c "import tomllib, yaml" >/dev/null 2>&1; then
-        exec "$HOME/Obsidian vaults/Research/.venv/bin/python" "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
+    if [ -x "$HOME/Obsidian vaults/Hippocampus/.venv/bin/python" ] && "$HOME/Obsidian vaults/Hippocampus/.venv/bin/python" -c "import tomllib, yaml" >/dev/null 2>&1; then
+        exec "$HOME/Obsidian vaults/Hippocampus/.venv/bin/python" "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
     elif "$PYTHON" -c "import tomllib, yaml" >/dev/null 2>&1; then
         exec "$PYTHON" "$CHECK_SCRIPT" --repo "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"
     elif command -v uv >/dev/null 2>&1; then

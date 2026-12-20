@@ -289,12 +289,12 @@ def test_commit_msg_preserves_check_orientation_when_present_and_exits_zero_when
     )
     assert res_absent.returncode == 0, res_absent.stdout + res_absent.stderr
 
-    # 2. Present check_orientation.py in $HOME/Obsidian vaults/Research/operations/scripts/ -> invoked!
+    # 2. Present check_orientation.py in $HOME/Obsidian vaults/Hippocampus/operations/scripts/ -> invoked!
     present_home = tmp_path / "present-home"
     script_path = (
         present_home
         / "Obsidian vaults"
-        / "Research"
+        / "Hippocampus"
         / "operations"
         / "scripts"
         / "check_orientation.py"
