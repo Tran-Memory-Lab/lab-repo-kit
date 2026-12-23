@@ -65,6 +65,8 @@ def test_similar_names_and_synthetic_session_files_pass(tmp_path, monkeypatch):
         "config/_trials.jsonl",
         f"config/xbattery_{'0a1b2c3d' * 4}_manifest.json",
         "schema/run_session.json.md",
+        "schema/run_trials.jsonl.md",
+        f"docs/battery_{'0a1b2c3d' * 4}_manifest.json.md",
         "schema/run_session_schema.json",
         "config/battery_manifest.json",
         "config/battery_default_manifest.json",

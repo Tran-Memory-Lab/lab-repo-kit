@@ -12,8 +12,11 @@
   far, for example under a list item, must use at most three spaces.**
 - The generated `commit-msg` hook looks for `check_orientation.py` in the vault under its new name,
   Hippocampus (PR #29).
-- Both hook files changed, so a repository with tracked `.githooks/` must run `lab-install-githooks`
-  again when it updates its pin.
+- `raw_data_guard.py`, `commit-msg` and, where installed, `quality_guard.py` changed in `.githooks/`.
+  A repository that tracks `.githooks/` must run `lab-install-githooks` again when it updates its
+  pin, **with the same options as before**, such as `--test-cmd`, `--exclude-prefix`,
+  `--with-quality-guard` or `--no-commit-msg`. The installer does not remember them: without them it
+  rewrites `pre-commit` with the defaults. The current values are near the top of `pre-commit`.
 - `lab-governed` and the reusable workflows are unchanged apart from their version pins.
 
 ## v0.7.1 — 2026-12-16
