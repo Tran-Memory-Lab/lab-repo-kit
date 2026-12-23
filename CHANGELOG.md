@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.7.2 — 2026-12-23
 
 - `lab-raw-data-guard` flags the records that the lab's tasks write beside their trial CSVs:
   `*_session.json`, `*_trials.jsonl` and `battery_<32 hex digits>_manifest.json` (PR #30). It used
   to pass them anywhere outside a folder it already blocks. Files under `fixtures/synthetic/` are
   still allowed. **A repository that tracks a file with one of these names must move it there or
   rename it.**
+- No other check changes. `lab-quality-guard`, `lab-governed` and the reusable workflows are unchanged
+  apart from their version pins.
 
 ## v0.7.1 — 2026-12-16
 
