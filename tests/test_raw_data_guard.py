@@ -42,7 +42,7 @@ def test_participant_path_flagged(tmp_path, monkeypatch):
 
 
 def test_task_session_files_flagged(tmp_path, monkeypatch):
-    """The session record and gaze trial log that the lab's tasks write beside each trial CSV."""
+    """The session and stimulus records that the lab's tasks write beside each trial CSV."""
     monkeypatch.chdir(tmp_path)
     run = "sact_SYN01_1_20260101T000000000000Z_0a1b2c3d"
     for path in (f"pilot/{run}_session.json", f"{run}_trials.jsonl", f"pilot/{run}_SESSION.JSON"):

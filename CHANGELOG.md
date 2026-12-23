@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- `lab-raw-data-guard` flags `*_session.json` and `*_trials.jsonl`, the session record and gaze
-  trial log that the lab's tasks write beside each trial CSV. It used to pass them anywhere outside
+- `lab-raw-data-guard` flags `*_session.json` and `*_trials.jsonl`, the session record and
+  trial-by-trial stimulus record that the lab's tasks write beside each trial CSV. It used to pass them anywhere outside
   a folder it already blocks. Files under `fixtures/synthetic/` are still allowed. **A repository
   that tracks a file with one of these endings must move it there or rename it.**
 
