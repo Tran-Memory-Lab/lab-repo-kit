@@ -60,7 +60,10 @@ def test_similar_names_and_synthetic_session_files_pass(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     for path in (
         "src/session.json",
+        "src/_session.json",
         "config/trials.jsonl",
+        "config/_trials.jsonl",
+        f"config/xbattery_{'0a1b2c3d' * 4}_manifest.json",
         "schema/run_session.json.md",
         "schema/run_session_schema.json",
         "config/battery_manifest.json",

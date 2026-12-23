@@ -7,8 +7,14 @@
   to pass them anywhere outside a folder it already blocks. Files under `fixtures/synthetic/` are
   still allowed. **A repository that tracks a file with one of these names must move it there or
   rename it.**
-- No other check changes. `lab-quality-guard`, `lab-governed` and the reusable workflows are unchanged
-  apart from their version pins.
+- `Spec-Change-Approved:` no longer counts on a line indented by a tab or by four or more spaces,
+  which Markdown can show as a code block (#27, PR #28). **A repository that indents the line that
+  far, for example under a list item, must use at most three spaces.**
+- The generated `commit-msg` hook looks for `check_orientation.py` in the vault under its new name,
+  Hippocampus (PR #29).
+- Both hook files changed, so a repository with tracked `.githooks/` must run `lab-install-githooks`
+  again when it updates its pin.
+- `lab-governed` and the reusable workflows are unchanged apart from their version pins.
 
 ## v0.7.1 — 2026-12-16
 
