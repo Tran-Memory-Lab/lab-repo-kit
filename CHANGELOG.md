@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `lab-raw-data-guard` flags `*_session.json` and `*_trials.jsonl`, the session record and gaze
+  trial log that the lab's tasks write beside each trial CSV. It used to pass them anywhere outside
+  a folder it already blocks. Files under `fixtures/synthetic/` are still allowed. **A repository
+  that tracks a file with one of these endings must move it there or rename it.**
+
 ## v0.7.1 — 2026-12-16
 
 - `Spec-Change-Approved:` lifts the `--base` test freeze only for a real approval (#24, PR #25).

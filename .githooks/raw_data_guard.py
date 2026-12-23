@@ -63,6 +63,8 @@ BLOCKED_PATH_PATTERNS = [
         r"(^|/)uxf_data/",
         r"(^|/)recordings?/",
         r"(^|/)exports?/raw",
+        r"[^/]_session\.json$",
+        r"[^/]_trials\.jsonl$",
     )
 ]
 

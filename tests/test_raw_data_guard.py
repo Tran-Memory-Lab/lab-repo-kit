@@ -41,6 +41,29 @@ def test_participant_path_flagged(tmp_path, monkeypatch):
         assert any("participant-data path" in r for r in check_file(rel)), path
 
 
+def test_task_session_files_flagged(tmp_path, monkeypatch):
+    """The session record and gaze trial log that the lab's tasks write beside each trial CSV."""
+    monkeypatch.chdir(tmp_path)
+    run = "sact_SYN01_1_20260101T000000000000Z_0a1b2c3d"
+    for path in (f"pilot/{run}_session.json", f"{run}_trials.jsonl", f"pilot/{run}_SESSION.JSON"):
+        rel = _write(tmp_path, path, "{}\n")
+        assert any("participant-data path" in r for r in check_file(rel)), path
+        assert main(["--", rel]) == 1, path
+
+
+def test_similar_names_and_synthetic_session_files_pass(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for path in (
+        "src/session.json",
+        "config/trials.jsonl",
+        "schema/run_session.json.md",
+        "schema/run_session_schema.json",
+        "tests/fixtures/synthetic/toy_session.json",
+        "tests/fixtures/synthetic/toy_trials.jsonl",
+    ):
+        assert check_file(_write(tmp_path, path, "{}\n")) == [], path
+
+
 def test_size_flagged(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     rel = _write(tmp_path, "big.txt", "x" * (5 * 1024 * 1024 + 1))
