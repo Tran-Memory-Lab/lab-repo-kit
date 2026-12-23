@@ -42,10 +42,15 @@ def test_participant_path_flagged(tmp_path, monkeypatch):
 
 
 def test_task_session_files_flagged(tmp_path, monkeypatch):
-    """The session and stimulus records that the lab's tasks write beside each trial CSV."""
+    """Records the lab's tasks write beside the trial CSVs: session, stimuli and battery."""
     monkeypatch.chdir(tmp_path)
     run = "sact_SYN01_1_20260101T000000000000Z_0a1b2c3d"
-    for path in (f"pilot/{run}_session.json", f"{run}_trials.jsonl", f"pilot/{run}_SESSION.JSON"):
+    for path in (
+        f"pilot/{run}_session.json",
+        f"{run}_trials.jsonl",
+        f"pilot/{run}_SESSION.JSON",
+        f"pilot/battery_{'0a1b2c3d' * 4}_manifest.json",
+    ):
         rel = _write(tmp_path, path, "{}\n")
         assert any("participant-data path" in r for r in check_file(rel)), path
         assert main(["--", rel]) == 1, path
@@ -58,6 +63,9 @@ def test_similar_names_and_synthetic_session_files_pass(tmp_path, monkeypatch):
         "config/trials.jsonl",
         "schema/run_session.json.md",
         "schema/run_session_schema.json",
+        "config/battery_manifest.json",
+        "config/battery_default_manifest.json",
+        "governance/bundles/run-01/bundle_manifest.json",
         "tests/fixtures/synthetic/toy_session.json",
         "tests/fixtures/synthetic/toy_trials.jsonl",
     ):

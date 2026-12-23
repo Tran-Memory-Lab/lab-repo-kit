@@ -64,6 +64,7 @@ BLOCKED_PATH_PATTERNS = [
         r"(^|/)exports?/raw",
         r"[^/]_session\.json$",
         r"[^/]_trials\.jsonl$",
+        r"(^|/)battery_[0-9a-f]{32}_manifest\.json$",
     )
 ]
 

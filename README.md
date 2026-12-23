@@ -105,8 +105,8 @@ Callers that run the guard directly must put `--` before filenames, for example
 
 It flags blocked extensions (video, audio, eye-tracking and PsychoPy recordings, archives, spreadsheets),
 participant-data paths (`raw/`, `participants/`, `sub-01`, `sub-YA001`, `P001_`, `uxf_data/`), the
-session files the lab's tasks write (`*_session.json`, `*_trials.jsonl`), files over 5 MB, and
-CSV/TSV headers with participant-identifier or raw-gaze columns. Files under
+session files the lab's tasks write (`*_session.json`, `*_trials.jsonl`,
+`battery_<32 hex digits>_manifest.json`), files over 5 MB, and CSV/TSV headers with participant-identifier or raw-gaze columns. Files under
 `fixtures/synthetic/` skip the path and header checks but not the extension and size checks.
 
 **Known false negatives:** renamed files with harmless extensions, data inside archives or
