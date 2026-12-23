@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.7.2 — 2026-12-23
+
+- `lab-raw-data-guard` flags the records that the lab's tasks write beside their trial CSVs:
+  `*_session.json`, `*_trials.jsonl` and `battery_<32 hex digits>_manifest.json` (PR #30). It used
+  to pass them anywhere outside a folder it already blocks. Files under `fixtures/synthetic/` are
+  still allowed. **A repository that tracks a file with one of these names must move it there or
+  rename it.**
+- `Spec-Change-Approved:` no longer counts on a line indented by a tab or by four or more spaces,
+  which Markdown can show as a code block (#27, PR #28). **A repository that indents the line that
+  far, for example under a list item, must use at most three spaces.**
+- The generated `commit-msg` hook looks for `check_orientation.py` in the vault under its new name,
+  Hippocampus (PR #29).
+- `raw_data_guard.py` and, where installed, `commit-msg` and `quality_guard.py` changed in
+  `.githooks/`. A repository that tracks `.githooks/` must run `lab-install-githooks` again when it
+  updates its pin, **with the same options as before**. The installer does not remember them:
+  - Without `--test-cmd`, `--exclude-prefix`, `--exclude-glob`, `--ruff-format`, `--ruff-select` or
+    `--with-quality-guard`, it rewrites `pre-commit` with the defaults. The current values are near
+    the top of `pre-commit`.
+  - Without `--no-commit-msg`, it writes `commit-msg`, replacing any the repository has. No file
+    records this option: use it if `.githooks/commit-msg` is missing or is not the generated one.
+- `lab-governed` and the reusable workflows are unchanged apart from their version pins.
+
 ## v0.7.1 — 2026-12-16
 
 - `Spec-Change-Approved:` lifts the `--base` test freeze only for a real approval (#24, PR #25).
