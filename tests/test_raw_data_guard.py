@@ -50,6 +50,7 @@ def test_task_session_files_flagged(tmp_path, monkeypatch):
         f"{run}_trials.jsonl",
         f"pilot/{run}_SESSION.JSON",
         f"pilot/battery_{'0a1b2c3d' * 4}_manifest.json",
+        f"battery_{'0a1b2c3d' * 4}_manifest.json",
     ):
         rel = _write(tmp_path, path, "{}\n")
         assert any("participant-data path" in r for r in check_file(rel)), path
@@ -64,6 +65,10 @@ def test_similar_names_and_synthetic_session_files_pass(tmp_path, monkeypatch):
         "config/trials.jsonl",
         "config/_trials.jsonl",
         f"config/xbattery_{'0a1b2c3d' * 4}_manifest.json",
+        "config/run_sessionxjson",
+        "config/run_trialsxjsonl",
+        f"config/battery_{'0a1b2c3d' * 4}_manifestxjson",
+        "config/battery_0a1b2c3d_manifest.json",
         "schema/run_session.json.md",
         "schema/run_trials.jsonl.md",
         f"docs/battery_{'0a1b2c3d' * 4}_manifest.json.md",
