@@ -1,3 +1,5 @@
+import pytest
+
 from lab_repo_kit.check_vendored import main
 
 PRECOMMIT = """repos:
@@ -132,20 +134,21 @@ def test_githooks_guard_drifted_reported(tmp_path, capsys):
     assert ".githooks/raw_data_guard.py" in out
 
 
-def test_githooks_quality_guard_matching_and_drifted(tmp_path, capsys):
+@pytest.mark.parametrize("name", ["quality_guard.py", "code_standards.py"])
+def test_optional_githooks_copy_matching_and_drifted(tmp_path, capsys, name):
     kit = _kit(tmp_path)
     q_src = '"""Quality guard."""\n\nLOOSE_TOLERANCE_THRESHOLD = 1e-2\n'
-    (kit / "src" / "lab_repo_kit" / "quality_guard.py").write_text(q_src)
+    (kit / "src" / "lab_repo_kit" / name).write_text(q_src)
 
     repo = _repo(tmp_path, hook_guard="#!/usr/bin/env python3\n" + KIT_GUARD_SOURCE)
-    (repo / ".githooks" / "quality_guard.py").write_text("#!/usr/bin/env python3\n" + q_src)
+    (repo / ".githooks" / name).write_text("#!/usr/bin/env python3\n" + q_src)
     assert main(["--repo", str(repo), "--kit", str(kit)]) == 0
     out = capsys.readouterr().out
-    assert ".githooks/quality_guard.py" in out
+    assert f".githooks/{name}" in out
     assert "drift:" not in out
 
-    (repo / ".githooks" / "quality_guard.py").write_text("#!/usr/bin/env python3\n# edited\n")
+    (repo / ".githooks" / name).write_text("#!/usr/bin/env python3\n# edited\n")
     assert main(["--repo", str(repo), "--kit", str(kit)]) == 1
     out = capsys.readouterr().out
     assert "drift: modified" in out
-    assert ".githooks/quality_guard.py" in out
+    assert f".githooks/{name}" in out

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- New `lab-code-standards` (`lab_repo_kit.code_standards:main`) checks what a change adds against
+  its base commit. It fails on:
+  - a C# or Python function that is new, or newly made long, at more than 60 code lines, and one
+    already over 60 that grew by more than 3 (`CS-LEN-001`);
+  - 20 or more added code lines that repeat another place word for word (`CS-COPY-001`);
+  - 40 or more lines, over the whole change, of added functions that reword existing ones
+    (`CS-COPY-002`).
+
+  Long test functions and long R or JavaScript functions are only reported. Contract:
+  `docs/code-standards.md`.
+- `lab-install-githooks --with-code-standards` runs the check on each staged change. **It is off by
+  default: without the option the generated hooks are the same as under v0.7.2.**
+- `lab-check-vendored` also compares `.githooks/code_standards.py`, where installed, with the kit.
+- New runtime dependency: `lizard>=1.26.2`, which measures function length.
+
 ## v0.7.2 — 2026-12-23
 
 - `lab-raw-data-guard` flags the records that the lab's tasks write beside their trial CSVs:
