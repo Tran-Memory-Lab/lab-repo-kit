@@ -88,8 +88,9 @@ Callers that run the guard directly must put `--` before filenames, for example
 |---|---|---|
 | `lab-raw-data-guard` (`lab_repo_kit.raw_data_guard:main`) | Pre-commit hook and CLI validator checking paths, extensions, file size, and CSV/TSV headers | Experimental (`0.x`) |
 | `lab-quality-guard` (`lab_repo_kit.quality_guard:main`) | Stdlib-only CLI validator checking Python/R test smells, PR test-freeze (`--base`), source portability & `TODO(#N)`, batch/notebook/`@profile`/vendored-license hygiene, and `GA-017` claim bundles (`--check-bundles`) | Experimental (`0.x`) |
-| `lab-install-githooks` (`lab_repo_kit.install_githooks:main`) | Installs tracked `.githooks/` (`raw_data_guard.py`, optional `quality_guard.py` via `--with-quality-guard`, `pre-commit`, `commit-msg`, optional Git LFS hooks) and sets `core.hooksPath` | Experimental (`0.x`) |
-| `lab-check-vendored` (`lab_repo_kit.check_vendored:main`) | Report-only drift check verifying `.lab-repo-kit/`, `.lab-repo-kit/VERSION`, and optional `.githooks/{raw_data_guard,quality_guard}.py` match the pinned release | Experimental (`0.x`) |
+| `lab-code-standards` (`lab_repo_kit.code_standards:main`) | Checks the functions a change adds or grows (60 code lines) and the code it copies, against a base commit (`--base`, `--head`) or for the staged index (`--staged`); contract in `docs/code-standards.md`. Needs Lizard | Experimental (`0.x`) |
+| `lab-install-githooks` (`lab_repo_kit.install_githooks:main`) | Installs tracked `.githooks/` (`raw_data_guard.py`, optional `quality_guard.py` via `--with-quality-guard`, optional `code_standards.py` via `--with-code-standards`, `pre-commit`, `commit-msg`, optional Git LFS hooks) and sets `core.hooksPath` | Experimental (`0.x`) |
+| `lab-check-vendored` (`lab_repo_kit.check_vendored:main`) | Report-only drift check verifying `.lab-repo-kit/`, `.lab-repo-kit/VERSION`, and optional `.githooks/{raw_data_guard,quality_guard,code_standards}.py` match the pinned release | Experimental (`0.x`) |
 | `lab-governed` (`lab_repo_kit.governed:main`) | Governed Analysis Workflow checker: commitment and claim cards, seals, run bundles, and claim states (`check`, `state`, `seal`, `hash`, `index`), plus report-only claim parity on manuscripts and slides (`parity`); rules `GOV-001`–`GOV-012` in `src/lab_repo_kit/governance/registry.yaml`, contract in `docs/governed-analysis.md`. Needs PyYAML | Experimental (`0.x`) |
 | `lab-init-repo` (`lab_repo_kit.init_repo:main`) | Provisions a new repository in Tran-Memory-Lab with taxonomy metadata and topics | Experimental (`0.x`) |
 | `lab-check-taxonomy` (`lab_repo_kit.check_taxonomy:main`) | Audits all organization repositories for custom property and topic compliance | Experimental (`0.x`) |
@@ -140,12 +141,29 @@ under a root `tests/`. A repository with another layout adds roots under `scope`
 - Under `test_roots`, only the Python test checks apply.
 - An unknown key or a malformed root makes the guard exit 2.
 
+### Code standards: function length and copied code
+
+`lab-code-standards` compares a change with the commit it started from, so there is no list of old
+faults to keep. It exits 1 when a C# or Python function is new, or newly made long, at more than 60
+code lines, or when the change copies code that is already there.
+
+```bash
+lab-code-standards --repo . --base origin/main              # before a merge
+lab-code-standards --repo . --base origin/main --report-only
+lab-install-githooks --repo . --with-code-standards         # opt in: check each staged change
+```
+
+No repository gets this check by updating its pin; it has to add `--with-code-standards`.
+[`docs/code-standards.md`](docs/code-standards.md) has the rules, the written exception, accepted
+copies and what the check misses.
+
 ## Repository layout
 
 | Path | Role |
 |---|---|
-| `src/lab_repo_kit/` | Package source (`raw_data_guard.py`, `quality_guard.py`, `install_githooks.py`, `check_vendored.py`, `init_repo.py`, `check_taxonomy.py`) |
+| `src/lab_repo_kit/` | Package source (`raw_data_guard.py`, `quality_guard.py`, `code_standards.py`, `install_githooks.py`, `check_vendored.py`, `init_repo.py`, `check_taxonomy.py`) |
 | `docs/governed-analysis.md` | Card, run-bundle, seal, and rule contract for `lab-governed` |
+| `docs/code-standards.md` | Rules, exceptions and limits of `lab-code-standards` |
 | `calibration/` | Planted pass/fail cases every `lab-governed` rule must meet (`cases/`, `bases/`), and blind reviewer-calibration scenarios (`reviewer/`) |
 | `.githooks/` | Tracked local git hooks (`raw_data_guard.py`, `pre-commit`, `commit-msg`) |
 | `presets/` | Shared tool presets (`presets/ruff-scientific.toml`) |
@@ -154,7 +172,7 @@ under a root `tests/`. A repository with another layout adds roots under `scope`
 | `.pre-commit-hooks.yaml` | Pre-commit hook definitions (`lab-raw-data-guard`, `lab-quality-guard`) |
 | `tests/` | Unit and contract test suite (`fixtures/synthetic/` contains synthetic-only test data) |
 | `pyproject.toml` | Package metadata, console script entry points, dev dependency groups, and Ruff configuration |
-| `uv.lock` | Locked environment (runtime `pyyaml`; dev `pytest`, `ruff`) |
+| `uv.lock` | Locked environment (runtime `lizard`, `pyyaml`; dev `pytest`, `ruff`) |
 | `VERSION` | Canonical version string (`0.7.2`) |
 | `CHANGELOG.md` | Release history and semantic-versioning notes |
 

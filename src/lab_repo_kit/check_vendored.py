@@ -4,9 +4,9 @@ Reads .lab-repo-kit/VERSION in the consuming repository and checks, against a ch
 of the kit at that tag:
 
 - vendored policy files match the kit's policy/*.md, with none missing, modified, or surplus;
-- if ``.githooks/raw_data_guard.py`` or ``.githooks/quality_guard.py`` exists, its
+- if ``.githooks/raw_data_guard.py``, ``quality_guard.py`` or ``code_standards.py`` exists, its
   contents (after stripping an optional leading ``#!/usr/bin/env python3\\n`` shebang)
-  match the kit's ``src/lab_repo_kit/raw_data_guard.py`` or ``quality_guard.py``;
+  match the kit's file of that name in ``src/lab_repo_kit/``;
 - every kit reference in .pre-commit-config.yaml and .github/workflows/*.yml(.yaml)
   (hook rev, ``uses:`` tag, pip-install tag, ``kit-ref``, ``KIT_REF``) equals ``v`` plus
   the vendored VERSION.
@@ -134,17 +134,18 @@ def main(argv: list[str] | None = None) -> int:
                 drift.append(f"modified {hook_guard}")
             checked.append(".githooks/raw_data_guard.py")
 
-    hook_quality = repo / ".githooks" / "quality_guard.py"
-    if hook_quality.is_file():
-        kit_quality = kit / "src" / "lab_repo_kit" / "quality_guard.py"
-        if not kit_quality.is_file():
-            drift.append(f"missing {kit_quality}")
+    for name in ("quality_guard.py", "code_standards.py"):  # optional, so absence is no drift
+        hook_copy = repo / ".githooks" / name
+        if not hook_copy.is_file():
+            continue
+        kit_source = kit / "src" / "lab_repo_kit" / name
+        if not kit_source.is_file():
+            drift.append(f"missing {kit_source}")
         else:
-            actual_quality = _strip_python_shebang(hook_quality.read_text(encoding="utf-8"))
-            expected_quality = _strip_python_shebang(kit_quality.read_text(encoding="utf-8"))
-            if actual_quality != expected_quality:
-                drift.append(f"modified {hook_quality}")
-            checked.append(".githooks/quality_guard.py")
+            actual = _strip_python_shebang(hook_copy.read_text(encoding="utf-8"))
+            if actual != _strip_python_shebang(kit_source.read_text(encoding="utf-8")):
+                drift.append(f"modified {hook_copy}")
+            checked.append(f".githooks/{name}")
 
     def judge(label: str, refs: list[tuple[int, str, str]]) -> None:
         for no, _, ref in refs:
