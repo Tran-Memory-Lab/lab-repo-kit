@@ -5,8 +5,9 @@ Compares a head commit (or the staged index) with a base commit and fails on:
 - CS-LEN-001: a C# or Python function over 60 code lines that is new, that the change pushed over
   the limit, or that was already over it and grew by more than 3 code lines;
 - CS-COPY-001: 20 or more added code lines that repeat another place word for word;
-- CS-COPY-002: 40 or more lines, over the whole change, of added functions that are each at least
-  0.75 alike to an existing function once names and values are ignored.
+- CS-COPY-002: 40 or more lines, over the whole change, of added functions that have at least 8
+  code lines and are each at least 0.75 alike to an existing function once names and values are
+  ignored. Shorter ones are only hints.
 
 Long test functions and long R or JavaScript functions are reported and never fail. Contract:
 docs/code-standards.md. Needs Lizard for length; everything else is standard library, so that
@@ -42,6 +43,7 @@ LENGTH_LIMIT = 60
 GROWTH_ALLOWANCE = 3
 EXACT_COPY_LINES = 20
 REWORDED_COPY_LINES = 40
+REWORDED_MIN_FUNCTION_LINES = 8  # shorter added functions never count toward the 40
 HINT_LINES = 20
 SIMILARITY = 0.75
 
@@ -443,6 +445,13 @@ class Member:
     start: int
     end: int
     tokens: tuple[Token, ...]
+    # Not Lizard's count: that has no properties, and leaves nested Python functions out.
+    code_lines: int
+
+    @property
+    def counts_as_reworded(self) -> bool:
+        """True when long enough to count toward a failing total of reworded copies."""
+        return self.code_lines >= REWORDED_MIN_FUNCTION_LINES
 
     @cached_property
     def wording(self) -> tuple[str, ...]:
@@ -559,7 +568,8 @@ def _csharp_member(tokens: Sequence[Token], scope: str) -> Iterator[Member]:
         tokens = tokens[i + 1 :]
     if tokens:
         name = scope + _csharp_name(tokens)
-        yield Member(name, tokens[0].line, tokens[-1].line, tuple(tokens))
+        size = len(_code_lines(tokens, set()))
+        yield Member(name, tokens[0].line, tokens[-1].line, tuple(tokens), size)
 
 
 def _csharp_name(tokens: Sequence[Token]) -> str:
@@ -677,6 +687,8 @@ def read_python(source: str) -> SourceFile:
     functions, docstrings, imports = _python_lines(tree)
     everything = python_tokens(source)
     lines = _without_spaces(_code_lines(everything, docstrings | imports))
+    # Counted with the text of f-strings, which Python 3.12 and later split into tokens of its own.
+    numbers = list(_code_lines(everything, docstrings))
     tokens = [t for t in everything if t.kind != "text" and t.line not in docstrings]
     starts = [t.line for t in tokens]
     members = []
@@ -684,7 +696,8 @@ def read_python(source: str) -> SourceFile:
         first, last = bisect_left(starts, node.lineno), bisect_right(starts, node.end_lineno)
         if last - first >= MIN_FUNCTION_TOKENS:
             body = tuple(tokens[first:last])
-            members.append(Member(names[node.lineno], node.lineno, node.end_lineno, body))
+            size = bisect_right(numbers, node.end_lineno) - bisect_left(numbers, node.lineno)
+            members.append(Member(names[node.lineno], node.lineno, node.end_lineno, body, size))
     return SourceFile(tuple(members), tuple(lines), tuple(lines.values()))
 
 
@@ -994,8 +1007,9 @@ class CopyCheck:
     def reworded_copies(
         self, exact: Sequence[ExactCopy], *, per_pair: bool = False
     ) -> list[Finding]:
-        """Return a finding for each pair of files, all failing or all hints by the change's total.
+        """Return a finding for each pair of files, a failure or a hint by the change's totals.
 
+        Only functions of 8 or more code lines count toward a failure; a hint counts them all.
         ``per_pair`` judges each pair of files by its own total; it exists to measure the rule.
         """
         findings: list[Finding] = []
@@ -1010,14 +1024,18 @@ class CopyCheck:
                 findings.append(Finding(REPORT, REWORDED_COPY, path, mine.start, message))
             else:
                 pairs[path, other].append((score, mine, theirs))
-        change = _repeated_lines(
-            (path, m) for (path, _), found in pairs.items() for _, m, _ in found
-        )
+        added = [(path, m) for (path, _), found in pairs.items() for _, m, _ in found]
         for (path, other), matches in sorted(pairs.items()):
-            lines = _repeated_lines((path, mine) for _, mine, _ in matches)
-            total = lines if per_pair else change
-            if total >= HINT_LINES:
-                findings.append(_reworded_finding(path, other, matches, lines, total))
+            mine = [(path, m) for _, m, _ in matches]
+            change = mine if per_pair else added
+            counted = _repeated_lines(mine, counted_only=True)
+            counted_total = _repeated_lines(change, counted_only=True)
+            lines, total = _repeated_lines(mine), _repeated_lines(change)
+            if counted and counted_total >= REWORDED_COPY_LINES:
+                size = (counted, counted_total)
+                findings.append(_reworded_finding(FAIL, path, other, matches, size))
+            elif total >= HINT_LINES:
+                findings.append(_reworded_finding(HINT, path, other, matches, (lines, total)))
         return findings
 
     def _reworded_pairs(
@@ -1109,32 +1127,44 @@ def _enclosing(file: SourceFile, start: int, end: int) -> Member | None:
     return next((m for m in file.members if m.start <= start and end <= m.end), None)
 
 
-def _repeated_lines(members: Iterable[tuple[str, Member]]) -> int:
+def _repeated_lines(members: Iterable[tuple[str, Member]], *, counted_only: bool = False) -> int:
     """Count the lines of these functions, each function once however many others it resembles."""
-    return len({(path, n) for path, m in members for n in range(m.start, m.end + 1)})
+    return len(
+        {
+            (path, n)
+            for path, m in members
+            if m.counts_as_reworded or not counted_only
+            for n in range(m.start, m.end + 1)
+        }
+    )
 
 
 def _reworded_finding(
-    path: str, other: str, matches: Sequence[tuple[float, Member, Member]], lines: int, total: int
+    level: str,
+    path: str,
+    other: str,
+    matches: Sequence[tuple[float, Member, Member]],
+    size: tuple[int, int],
 ) -> Finding:
-    """Return a failure when the total is 40 lines or more, otherwise a hint."""
+    """Return the finding for one pair of files; ``size`` is its lines and the whole change's."""
+    lines, total = size
     matches = sorted(matches, key=lambda match: (match[1].start, match[2].start))
-    fails = total >= REWORDED_COPY_LINES
     details = []
+    short = f" (under {REWORDED_MIN_FUNCTION_LINES} code lines: a hint only)"
     for score, mine, theirs in matches:
         details.append(
             f"{mine.name} {mine.start}-{mine.end} is {score:.2f} alike to "
-            f"{theirs.name} {theirs.start}-{theirs.end}"
+            f"{theirs.name} {theirs.start}-{theirs.end}{'' if mine.counts_as_reworded else short}"
         )
-        if fails:
+        if level == FAIL and mine.counts_as_reworded:
             copy = f"{path} {mine.name} ~ {other} {theirs.name}"
             details.append(_accept_entry(_member_pair_id(path, mine, other, theirs), copy))
     where = "functions in the same file" if other == path else f"functions in {other}"
     message = f"{lines} lines of added functions reword {where}"
     if total != lines:
         message += f"; {total} such lines in the whole change"
-    first = matches[0][1].start
-    return Finding(FAIL if fails else HINT, REWORDED_COPY, path, first, message, tuple(details))
+    first = next(m.start for _, m, _ in matches if level != FAIL or m.counts_as_reworded)
+    return Finding(level, REWORDED_COPY, path, first, message, tuple(details))
 
 
 def _copy_id(*parts: str) -> str:

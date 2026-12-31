@@ -7,8 +7,8 @@
   - a C# or Python function that is new, or newly made long, at more than 60 code lines, and one
     already over 60 that grew by more than 3 (`CS-LEN-001`);
   - 20 or more added code lines that repeat another place word for word (`CS-COPY-001`);
-  - 40 or more lines, over the whole change, of added functions that reword existing ones
-    (`CS-COPY-002`).
+  - 40 or more lines, over the whole change, of added functions of at least 8 code lines that
+    reword existing ones (`CS-COPY-002`); shorter ones are only hints.
 
   Long test functions and long R or JavaScript functions are only reported. Contract:
   `docs/code-standards.md`.

@@ -9,7 +9,7 @@ of `--base` and the head, or `HEAD` for `--staged`.
 |---|---|
 | `CS-LEN-001` | A C# or Python function is over 60 code lines and is new, or was at most 60 before the change. A function that was already over 60 may grow by up to 3 code lines in one change, enough to call a new function that holds the new logic |
 | `CS-COPY-001` | 20 or more added code lines repeat another place word for word |
-| `CS-COPY-002` | Added functions that are each at least 0.75 alike to an existing one add up to 40 or more lines over the whole change |
+| `CS-COPY-002` | Added functions that have at least 8 code lines and are each at least 0.75 alike to an existing one add up to 40 or more lines over the whole change |
 
 - **Code lines** are Lizard's count (NLOC): comments, docstrings and blank lines are free.
 - **New** means that no function in the base matches. A match has the same name in the same file,
@@ -23,6 +23,10 @@ of `--base` and the head, or `HEAD` for `--staged`.
   code calls or creates. Functions under 30 tokens are left out. The line total counts whole
   functions, from signature to closing line, each function once. The output lists them by pair of
   files.
+- **At least 8 code lines** is asked of the added function, not of the one it resembles. Comments,
+  docstrings and blank lines are free here too. All lines of a multi-line string count, except
+  blank ones. The check counts these lines itself, because Lizard does not measure C# properties. A
+  function nested in a Python function counts as part of the outer one.
 - A pair that was already alike in the base is skipped, also after a move. So is moved code.
 
 ## What is only reported
@@ -32,7 +36,9 @@ of `--base` and the head, or `HEAD` for `--staged`.
 - R and JavaScript functions over the limit. Lizard cuts R functions short, and JavaScript files are
   often one large function. The copy rules cover C# and Python only.
 - Functions with a written exception, and accepted copies, each with its reason.
-- Hints: reworded copies that add up to 20 to 39 lines over the change, for a reviewer to look at.
+- Hints, for a reviewer to look at: reworded copies that do not fail and that, functions under 8
+  code lines included, add up to 20 or more lines over the change. When longer copies fail, a pair
+  of files with only such short functions is still a hint.
 - `CS-CONF-001`: each `exclude` folder and accepted copy that the change itself adds to
   `.lab-code-standards.json`, one line each, for a reviewer to agree with or not.
 
@@ -103,9 +109,14 @@ Lizard's own `lizard forgives` and `GENERATED CODE` comments do nothing here.
 - Reworded copies in a Python file that does not parse. The check reports the file and still looks
   for word-for-word copies.
 - Production code named `test_*.py` in a source folder: it counts as a test.
+- A long function in a file that is moved in whole from a test or vendored folder: it counts as the
+  old one and passes without a message.
 
 ## What it gets wrong
 
+- A docstring in single quote marks (`"..."` or `'...'`) counts toward the 60 lines; one in triple
+  quote marks is free.
+- An exception marker inside a string on a function's first line is taken as an exception.
 - A C# signature split by `#if`/`#else` with a brace in each branch: Lizard joins the method with
   the next one and reports their combined length.
 - Boilerplate with one shape, such as two option parsers with different options, fails as a reworded

@@ -496,6 +496,128 @@ def test_near_match_of_20_to_39_lines_is_a_hint(check):
     assert (code, levels(output)) == (0, [])
 
 
+def short_helpers(prefix: str, count: int) -> str:
+    """Helpers of 5 code lines, each alike only to the one with its number under another prefix."""
+    return "\n".join(
+        f"def {prefix}_{i}({prefix}, x):\n"
+        f"    if {prefix}.read_{i}(x) is None:\n"
+        f"        return {prefix}.open_{i}(x + 1)\n"
+        f"    {prefix}_rest = {prefix}.close_{i}(x * 2)\n"
+        f"    return max({prefix}_rest, {prefix}.limit_{i})\n"
+        for i in range(count)
+    )
+
+
+def test_reworded_helpers_under_8_lines_are_hints_however_many(check):
+    code, output = check(
+        {"src/a.py": short_helpers("pump", 9)}, {"src/b.py": short_helpers("v", 9)}
+    )
+    assert (code, levels(output)) == (0, [("hint", REWORDED)])
+    assert "45 lines of added functions" in output
+    assert output.count("(under 8 code lines: a hint only)") == 9
+
+
+def test_reworded_long_functions_fail_and_short_ones_beside_them_stay_hints(check):
+    def turns(name: str) -> str:
+        steps = [f"    {name}_{i} = x.turn_{i}({i})" for i in range(22)]
+        return "\n".join([f"def {name}(x):", *steps, "    return x", ""])
+
+    # One short helper shares a file with the long functions; two are in a file of their own.
+    pumps = short_helpers("pump", 3).split("\n\n")
+    valves = short_helpers("v", 3).split("\n\n")
+    old = "\n".join([py_function("f", 24), turns("dial"), pumps[0], ""])
+    new = "\n".join([valves[0], renamed_function("g", 24), turns("knob"), ""])
+    base = {"src/a.py": old, "src/pump.py": "\n\n".join(pumps[1:])}
+    code, output = check(base, {"src/b.py": new, "src/valve.py": "\n\n".join(valves[1:])})
+    assert (code, levels(output)) == (1, [("fail", REWORDED), ("hint", REWORDED)])
+    assert "48 lines of added functions reword functions in src/a.py" in output
+    assert "fail: src/b.py:6:" in output  # the first long function, not the helper on line 1
+    assert len(accepted_entries(output)) == 2
+    assert all("src/b.py" in entry["copy"] for entry in accepted_entries(output))
+
+
+@pytest.mark.parametrize(
+    ("size", "padding", "found"),
+    [
+        (8, "", ("fail", REWORDED)),
+        (7, "", ("hint", REWORDED)),
+        (7, '    """Say what it does."""\n\n    # a note\n', ("hint", REWORDED)),
+    ],
+)
+def test_reworded_function_counts_from_8_code_lines(check, size, padding, found):
+    # 33 lines and 7 make 40, so only the floor keeps the 7-line function from failing the change.
+    small = renamed_function("small", size).replace("(x):\n", f"(x):\n{padding}")
+    base = {"src/a.py": py_function("f", 33) + py_function("tiny", size)}
+    code, output = check(base, {"src/b.py": renamed_function("g", 33) + small})
+    assert (code, levels(output)) == (int(found[0] == "fail"), [found])
+
+
+def test_text_lines_of_a_multi_line_f_string_count_as_code_lines(check):
+    def query(name: str, pump: str) -> str:
+        columns = "".join(f"        column_{i},\n" for i in range(6))
+        return (
+            f"def {name}({pump}, day):\n"
+            f'    {pump}_text = f"""SELECT\n{columns}    FROM readings WHERE day = {{day}}"""\n'
+            f"    return [row.name.strip() for row in {pump}.run({pump}_text) if row.size > 3]\n"
+        )
+
+    base = {"src/a.py": py_function("f", 33) + query("load", "pump")}
+    code, output = check(base, {"src/b.py": renamed_function("g", 33) + query("fetch", "valve")})
+    assert (code, levels(output)) == (1, [("fail", REWORDED)])
+    assert "43 lines of added functions" in output
+
+
+@pytest.mark.parametrize(
+    ("added", "existing", "found"), [(9, 7, ("fail", REWORDED)), (7, 9, ("hint", REWORDED))]
+)
+def test_the_8_lines_are_asked_of_the_added_function(check, added, existing, found):
+    base = {"src/a.py": py_function("f", 33) + py_function("old", existing)}
+    head = {"src/b.py": renamed_function("g", 33) + renamed_function("new", added)}
+    code, output = check(base, head)
+    assert (code, levels(output)) == (int(found[0] == "fail"), [found])
+    assert "new 34-" in output
+
+
+CS_PROPERTY = """public float {0}Level
+{{
+    get
+    {{
+        float {1} = Meter.Read(Limits.Low);
+        return Math.Min({1}, Limits.Peak);
+    }}
+}}"""
+CS_EXPRESSION = """public bool {0}Ready =>
+    Meter.Read(Limits.Low) > {1}
+    && Meter.Read(Limits.Peak) > {1}
+    && Clock.Now > {1}
+    && Pump.Rate > {1}
+    && Pump.Heat > {1}
+    && Journal.Size > {1}
+    && Limits.Rest > {1};"""
+
+
+@pytest.mark.parametrize("member", [CS_PROPERTY, CS_EXPRESSION])
+def test_csharp_property_of_8_code_lines_counts(check, member):
+    base = {
+        "src/a.py": py_function("f", 33),
+        "src/Lamp.cs": cs_class("Lamp", member.format("Lamp", "lamp")),
+    }
+    head = {
+        "src/b.py": renamed_function("g", 33),
+        "src/Heater.cs": cs_class("Heater", member.format("Heater", "coil")),
+    }
+    code, output = check(base, head)
+    assert (code, levels(output)) == (1, [("fail", REWORDED)] * 2)
+    assert "8 lines of added functions reword functions in src/Lamp.cs; 41 such" in output
+
+
+def test_short_reworded_functions_do_not_lift_a_long_one_over_40_lines(check):
+    base = {"src/a.py": py_function("f", 24) + short_helpers("pump", 4)}
+    code, output = check(base, {"src/b.py": renamed_function("g", 24) + short_helpers("v", 4)})
+    assert (code, levels(output)) == (0, [("hint", REWORDED)])
+    assert "44 lines of added functions" in output
+
+
 def test_pair_already_alike_in_the_base_is_skipped(check):
     base = {
         "src/Lamp.cs": cs_class("Lamp", LAMP),
@@ -627,6 +749,19 @@ def test_accepted_word_for_word_copy_covers_that_text_only(check, repo, capsys):
     assert main(["--repo", str(repo.root), "--base", "HEAD~2"]) == 1
     found = levels(capsys.readouterr().out)
     assert found == [("fail", EXACT), ("report", CONFIG), ("report", EXACT)]
+
+
+def test_accepted_word_for_word_copy_does_not_cover_other_code_of_the_same_name(check, repo):
+    first, second = py_function("run", 25), py_function("run", 25, seed=40)
+    _, output = check({"src/a.py": first, "src/c.py": second}, {"src/b.py": first})
+    entry = {**accepted_entries(output)[0], "reason": "kept apart on purpose"}
+    config = {CONFIG_FILENAME: json.dumps({"accepted_copies": [entry]})}
+    codes = []
+    for text in (first, second):
+        repo.commit({"src/b.py": "VALUE = 1\n"})
+        repo.commit({**config, "src/b.py": text})
+        codes.append(main(["--repo", str(repo.root), "--base", "HEAD~1"]))
+    assert codes == [0, 1]
 
 
 def test_accepted_reworded_copy_does_not_cover_a_later_one_of_the_same_name(check, repo, capsys):
